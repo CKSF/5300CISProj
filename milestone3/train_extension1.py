@@ -1,8 +1,5 @@
 """Train and evaluate both CIS 5300 Milestone 3 Extension 1 models.
 
-Place this script beside review_data.py in milestone3/. It reads ../data/
-relative to the script and writes milestone3/outputs/seed42/ by default.
-
 Install PyTorch for your device and install the other dependencies with:
     python -m pip install "transformers==4.51.3" scikit-learn
 
@@ -490,7 +487,7 @@ def predict_arm(run, mode, output_dir):
 
 
 def export_predictions(run):
-    output_dir = run.output_dir / "predictions"
+    output_dir = MILESTONE_DIR / "extension1_predictions"
     output_dir.mkdir(parents=True, exist_ok=True)
     files = []
     for mode in MODES:
