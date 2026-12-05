@@ -1,0 +1,89 @@
+{
+  "mode": "roberta_metadata_dann",
+  "use_dann": true,
+  "experiment": {
+    "settings": {
+      "model_name": "FacebookAI/roberta-base",
+      "model_revision": "e2da8e2f811d1448a5b465c236feacd80ffbac7b",
+      "seed": 42,
+      "epochs": 3,
+      "batch_size": 8,
+      "eval_batch_size": 32,
+      "max_length": 256,
+      "lr": 2e-05,
+      "weight_decay": 0.01,
+      "warmup_fraction": 0.1,
+      "grl_lambda": 0.1,
+      "positive_threshold": 0.5
+    },
+    "data_crc32": {
+      "milestone3/review_data.py": "8aba471e",
+      "data/electronics_2015_2018/train.jsonl": "cd99ba8e",
+      "data/electronics_2015_2018/dev.jsonl": "0861ec46",
+      "data/electronics_2019_2020/train.jsonl": "e8d718b3",
+      "data/electronics_2015_2018/test.jsonl": "9a535a17",
+      "data/shift_electronics_2021/test.jsonl": "4f5ca298",
+      "data/shift_books_2015_2018/test.jsonl": "131b25fc",
+      "data/shift_home_kitchen_2015_2018/test.jsonl": "accc8e98",
+      "data/shift_beauty_2015_2018/test.jsonl": "6ec9cc80"
+    },
+    "metadata_fields": [
+      "rating",
+      "verified_purchase",
+      "log_word_count"
+    ],
+    "metadata_mean": [
+      3.8726666666666665,
+      0.91175,
+      3.7913708652231954
+    ],
+    "metadata_scale": [
+      1.5359696900942807,
+      0.2836581349088647,
+      1.2002802320593617
+    ],
+    "precision": "fp16 AMP",
+    "selection_metric": "source_dev_accuracy"
+  },
+  "source_updates_per_epoch": 3000,
+  "best_epoch": 2,
+  "epochs": [
+    {
+      "epoch": 1,
+      "train_helpfulness_loss": 0.4881259183883667,
+      "train_domain_loss": 2.231000762462616,
+      "dev_accuracy": 0.7943333333333333,
+      "dev_macro_f1": 0.7940200378108436,
+      "dev_roc_auc": 0.8669422222222222,
+      "skipped_optimizer_steps": 5,
+      "seconds": 272.1
+    },
+    {
+      "epoch": 2,
+      "train_helpfulness_loss": 0.43413238191604614,
+      "train_domain_loss": 0.6921663004557291,
+      "dev_accuracy": 0.801,
+      "dev_macro_f1": 0.8009861795958053,
+      "dev_roc_auc": 0.8737515555555555,
+      "skipped_optimizer_steps": 0,
+      "seconds": 281.0
+    },
+    {
+      "epoch": 3,
+      "train_helpfulness_loss": 0.3743473389943441,
+      "train_domain_loss": 0.6913256123860677,
+      "dev_accuracy": 0.7966666666666666,
+      "dev_macro_f1": 0.7966652207304585,
+      "dev_roc_auc": 0.8714831111111111,
+      "skipped_optimizer_steps": 1,
+      "seconds": 275.3
+    }
+  ],
+  "runtime": {
+    "python": "3.13.16",
+    "torch": "2.14.1+cu130",
+    "transformers": "4.51.3",
+    "scikit_learn": "1.6.1",
+    "gpu": "NVIDIA A100-SXM4-40GB"
+  }
+}
