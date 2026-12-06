@@ -1,7 +1,6 @@
- # Milestone 3 Data Handoff
+# Milestone 3 Data Handoff
 
-**Owner:** Qingyang Feng 
-
+**Owner:** Qingyang Feng  
 **Course deadline:** December 7, 2026 (Milestone 3).  
 
 ## 1. Version and sample counts
@@ -71,7 +70,7 @@ The model input is `title </s> body` (body only for an empty title). The audit c
 | Home & Kitchen test | 5,000 | 245 | 4.90% | 231 | 94.29% |
 | Beauty & Personal Care test | 5,000 | 211 | 4.22% | 203 | 96.21% |
 
-Counts were computed with an offline byte-level BPE implementation using merge blob `226b0752cac7789c48f0cb3ec53eda48b7be36cc`. The training run used `FacebookAI/roberta-base` revision `e2da8e2f811d1448a5b465c236feacd80ffbac7b` with Transformers 4.51.3. The following command cross-checks with the exact Hugging Face fast tokenizer when that revision is available. The offline values differ from the preliminary 11.6% and 94.7% notes.
+Robert verified all six rows locally with the Hugging Face fast tokenizer for `FacebookAI/roberta-base` at revision `e2da8e2f811d1448a5b465c236feacd80ffbac7b`, using Transformers 4.51.3. The per-split totals, counts over 256 tokens, and positive counts among those reviews matched the offline audit exactly. Reproduce the verified counts with the following command.
 
 ```bash
 python -m milestone3.audit_token_lengths --data-dir data
