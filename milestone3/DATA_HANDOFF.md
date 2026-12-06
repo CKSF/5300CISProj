@@ -1,7 +1,7 @@
 # Milestone 3 Data Handoff
 
 **Owner:** Qingyang Feng  
-**Course deadline:** December 7, 2026 (Milestone 3).  
+**Course deadline:** December 7, 2026 (Milestone 3).   
 
 ## 1. Version and sample counts
 
@@ -17,12 +17,12 @@ The audited JSONL files match the input checksums recorded in `training.json` an
 | Books test | `shift_books_2015_2018/test.jsonl` | 5,000 |
 | Home & Kitchen test | `shift_home_kitchen_2015_2018/test.jsonl` | 5,000 |
 | Beauty & Personal Care test | `shift_beauty_2015_2018/test.jsonl` | 5,000 |
-| New 2021 Electronics auxiliary | `dann_auxiliary/shift_electronics_2021.jsonl` | Pending full raw-data build |
-| New Books auxiliary | `dann_auxiliary/shift_books_2015_2018.jsonl` | Pending full raw-data build |
-| New Home & Kitchen auxiliary | `dann_auxiliary/shift_home_kitchen_2015_2018.jsonl` | Pending full raw-data build |
-| New Beauty & Personal Care auxiliary | `dann_auxiliary/shift_beauty_2015_2018.jsonl` | Pending full raw-data build |
+| New 2021 Electronics auxiliary | `dann_auxiliary/shift_electronics_2021.jsonl` | 5,000 |
+| New Books auxiliary | `dann_auxiliary/shift_books_2015_2018.jsonl` | 5,000 |
+| New Home & Kitchen auxiliary | `dann_auxiliary/shift_home_kitchen_2015_2018.jsonl` | 5,000 |
+| New Beauty & Personal Care auxiliary | `dann_auxiliary/shift_beauty_2015_2018.jsonl` | 5,000 |
 
-The expanded loader and builder are local revisions based on the same data snapshot. Their Git blob IDs are `95d53ea0066ad3e52bc68fdb4cc35aafcf735128` (`review_data.py`) and `6dbd473cc80eacf4b3895af1dba430eaacaf546d` (`build_dataset.py`). The offline audit and examples below all use the eight original input files. The revised code has yet to be committed to GitHub. Fixture counts are excluded from the table.
+Robert ran the full expanded build on his Mac using the existing splits and the Amazon Reviews 2023 raw files from Hugging Face. The resulting `data_m3/stats.json` reports 104,000 existing reviews with full coverage for all three enrichment fields (89,000 Electronics and 5,000 each for Books, Home & Kitchen, and Beauty & Personal Care). It also reports 20,000 new unlabeled auxiliary reviews, 5,000 per target domain. The expanded output has not yet been associated with a repository commit. The expanded loader and builder Git blob IDs are `95d53ea0066ad3e52bc68fdb4cc35aafcf735128` (`review_data.py`) and `6dbd473cc80eacf4b3895af1dba430eaacaf546d` (`build_dataset.py`). The audits and examples below use the eight original input files. Fixture counts are excluded from the table.
 
 ## 2. Metadata dictionary
 
@@ -41,11 +41,11 @@ The expanded loader and builder are local revisions based on the same data snaps
 
 The published configuration has 3 columns. The expanded configuration has 10 columns before optional image and snapshot features. All standardization statistics are fitted on **the 24,000 source training reviews only** and reused on dev and test. Optional features with missing values are mapped to the source-train mean, equivalent to 0 after scaling. Enabling an optional feature with zero observed source-train values raises an error.
 
-The source-train positive share was **73.0% at 1 star** and **41.6% at 5 stars**. With the expanded definitions above, single-feature source-train ROC-AUC was **0.699** for digit density, **0.680** for title length, and **0.650** for body breaks. These are descriptive feature checks, not model results.
+The source-train positive share was **73.0% at 1 star** and **41.6% at 5 stars**. With the expanded definitions above, single-feature source-train ROC-AUC was **0.699** for digit density, **0.680** for title length, and **0.650** for body breaks. The feedback's 0.743 for digit density was not reproduced with the documented definition and split.
 
 ## 3. Feature sources and limits
 
-The first three features come from the existing review JSONL. Digit density, title word count, and paragraph markers use that same text. A body break is a formatting proxy. Literal decimal digits can count parts of model names, versions, and prices. The loader parses `user_id` and the original numeric timestamp from `category:product:user:timestamp`. Neither is part of the feature matrix. Each test row has an evaluation group with rating, verified status, and a title-plus-body word-count interval (0–49, 50–99, 100–199, or 200+).
+The first three features come from the existing review JSONL. Digit density, title word count, and paragraph markers use that same text. A body break is a formatting proxy. Literal decimal digits can count parts of model names, versions, and prices. The loader parses `user_id` and the original numeric timestamp from `category:product:user:timestamp`. Neither is part of the feature matrix. Each test row has an evaluation group with rating, verified status, and a title-plus-body word-count interval (0–49, 50–99, 100–199, or 200+). The grouped build was verified against all 23,000 real test rows. The row order and original fields matched exactly across all five files. Regenerate those files with `python build_dataset.py --existing-data data --out data_m3_grouped`.
 
 The builder matches review images using the review ID and joins product fields by category and parent ASIN. The item data is an **Amazon Reviews 2023 snapshot**. Rating counts and product averages can include ratings made after the historical review date. Any result using those fields should be described as a snapshot-based experiment. Snapshot features are opt-in. Build options and feature ordering distinguish this follow-up from the published M3 run.
 
@@ -55,7 +55,7 @@ The new DANN pool uses 2021 Electronics and 2015–2018 Books, Home & Kitchen, a
 
 ## 4. Overlap check
 
-Across the original source and auxiliary train files versus dev and the five test files, **all 12 comparisons returned zero shared product IDs, review IDs, and normalized review texts**.
+Across the original source and auxiliary train files versus dev and the five test files, **all 12 comparisons returned zero shared product IDs, review IDs, and normalized review texts**. In the expanded build, the four product overlap comparisons printed in `stats.json` were also zero (source train/dev, source train/test, source dev/test, and source train/2021 Electronics test). The new text-only auxiliary pool uses the product exclusion enforced by the builder.
 
 ## 5. Length audit at 256 tokens
 
@@ -92,12 +92,15 @@ The examples use raw features prior to standardization, with no account IDs show
 
 ## Reproduce the expanded data build
 
+Use the latest `build_dataset.py` that supports `--enrich-metadata` as the source of truth for the expanded metadata. Use its generated `data_m3/` files and `stats.json` to report metadata coverage and verified row counts for the new build.
+
 ```bash
 python build_dataset.py --existing-data data --out data_m3 \
   --enrich-metadata --aux-per-domain 5000
 python -m milestone3.review_data --data-dir data_m3
 ```
 
-The example requests up to 5,000 auxiliary reviews per domain. The builder records the actual counts and raw-field coverage in `data_m3/stats.json` and preserves the original review order. To use local raw files, pass repeatable `--src Category=/path/reviews.jsonl.gz` and `--meta-src Category=/path/meta.jsonl.gz`. The raw joins, evaluation groups and auxiliary exclusions passed a fixture run. A full build is pending access to the upstream raw files.
+The example requests up to 5,000 auxiliary reviews per domain. The builder records the actual counts and raw-field coverage in `data_m3/stats.json` and preserves the original review order. To use local raw files, pass repeatable `--src Category=/path/reviews.jsonl.gz` and `--meta-src Category=/path/meta.jsonl.gz`. The full raw-data build completed on Robert’s Mac. The script was run as `milestone3/build_dataset_m3.py`, a copy of the expanded builder.
 
 For the updated trainer, call `load_source_data("data_m3", expanded=True, include_images=True)` and `load_auxiliary_train("data_m3", target_domains=True)`. Enable `include_snapshot=True` only if the experiment includes the 2023 snapshot features. Keep the same fitted scaler for dev/test in both runs, and apply the auxiliary batch to domain loss only. The original training script is configured for the published 3-column setup and the 24,000-row original auxiliary file.
+
