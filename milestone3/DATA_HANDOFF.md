@@ -1,67 +1,104 @@
-# Milestone 3 Extension 1 data handoff
+ # Milestone 3 Data Handoff
 
-The comparison uses two full fine-tunes of RoBERTa. Both models receive the same review text and metadata and update the entire encoder and helpfulness head. The domain-adversarial run also uses the 2019–2020 Electronics auxiliary split for the domain loss.
+**Owner:** Robert  
+**Course deadline:** December 7, 2026 (Milestone 3).  
+**Robert’s team handoff deadline:** Time awaiting team confirmation.
 
-## Inputs
+## 1. Version and sample counts
 
-All paths are relative to the repository root.
+The audited JSONL files match the input checksums recorded in `training.json` and `training_dann.json` at [commit `23dceb789f58bbf46983213892672eafac163450`](https://github.com/CKSF/5300CISProj/commit/23dceb789f58bbf46983213892672eafac163450). The published training and evaluation at that commit used the three original metadata features and the 2019–2020 Electronics auxiliary split. Use that commit to reproduce the published results.
 
-| Role | JSONL file | Reviews | Labels provided to the model |
-| --- | --- | ---: | --- |
-| Source training | `data/electronics_2015_2018/train.jsonl` | 24,000 | Helpfulness and source domain `0` |
-| Source development | `data/electronics_2015_2018/dev.jsonl` | 3,000 | Helpfulness for checkpoint selection |
-| Auxiliary training | `data/electronics_2019_2020/train.jsonl` | 24,000 | Auxiliary domain `1` |
-| In-distribution test | `data/electronics_2015_2018/test.jsonl` | 3,000 | None during inference |
-| Time-shift test | `data/shift_electronics_2021/test.jsonl` | 5,000 | None during inference |
-| Books test | `data/shift_books_2015_2018/test.jsonl` | 5,000 | None during inference |
-| Home & Kitchen test | `data/shift_home_kitchen_2015_2018/test.jsonl` | 5,000 | None during inference |
-| Beauty & Personal Care test | `data/shift_beauty_2015_2018/test.jsonl` | 5,000 | None during inference |
+| Split | JSONL path under the data directory | Rows |
+| --- | --- | ---: |
+| Source train | `electronics_2015_2018/train.jsonl` | 24,000 |
+| Source dev | `electronics_2015_2018/dev.jsonl` | 3,000 |
+| Original DANN auxiliary | `electronics_2019_2020/train.jsonl` | 24,000 |
+| In-distribution test | `electronics_2015_2018/test.jsonl` | 3,000 |
+| 2021 Electronics test | `shift_electronics_2021/test.jsonl` | 5,000 |
+| Books test | `shift_books_2015_2018/test.jsonl` | 5,000 |
+| Home & Kitchen test | `shift_home_kitchen_2015_2018/test.jsonl` | 5,000 |
+| Beauty & Personal Care test | `shift_beauty_2015_2018/test.jsonl` | 5,000 |
+| New 2021 Electronics auxiliary | `dann_auxiliary/shift_electronics_2021.jsonl` | Pending full raw-data build |
+| New Books auxiliary | `dann_auxiliary/shift_books_2015_2018.jsonl` | Pending full raw-data build |
+| New Home & Kitchen auxiliary | `dann_auxiliary/shift_home_kitchen_2015_2018.jsonl` | Pending full raw-data build |
+| New Beauty & Personal Care auxiliary | `dann_auxiliary/shift_beauty_2015_2018.jsonl` | Pending full raw-data build |
 
-Source helpfulness labels retain the M2 definition. Class `1` means at least three helpful votes and class `0` means zero. The auxiliary loader returns `labels=None` even though the original auxiliary JSONL has a label column. The test loader also returns `labels=None`. `milestone2/score.py` can still use the original test JSONL as its gold file.
+The expanded loader and builder are local revisions based on the same data snapshot. Their Git blob IDs are `95d53ea0066ad3e52bc68fdb4cc35aafcf735128` (`review_data.py`) and `6dbd473cc80eacf4b3895af1dba430eaacaf546d` (`build_dataset.py`). The offline audit and examples below all use the eight original input files. The revised code has yet to be committed to GitHub. Fixture counts are excluded from the table.
 
-## Use in the training code
+## 2. Metadata dictionary
 
-Place `review_data.py` in `milestone3/`. The loader uses NumPy and scikit-learn, which are already dependencies of the M2 baseline. Run the following from the repository root or import the functions into the M3 training script.
+| Feature | Calculation and encoding | Missing value handling |
+| --- | --- | --- |
+| Rating (original) | Scalar from 1 to 5, standardized in the published run | Loader reports an error for missing or invalid ratings |
+| Rating (expanded) | Five binary indicators in order 1, 2, 3, 4, 5. Indicators stay 0/1 | Same validation as the original rating |
+| Verified purchase | Boolean encoded as 0/1, then standardized | Loader reports an error for missing or invalid values |
+| Review length | Natural log of 1 + whitespace-separated word count in the full title and body, then standardized | Empty or absent title/body contributes zero words for that field |
+| Digits per word | Count Unicode decimal digits in the full title and body, divide by total word count, then standardize | Zero for empty text |
+| Title length | Whitespace-separated title word count, then standardized | Zero for an empty or absent title |
+| Body break | 1 if the body contains an HTML `<br>` variant or a newline, otherwise 0, then standardized | Zero for an empty or absent body |
+| Review includes images | 1 for a nonempty raw review image list and 0 for an empty list, then standardized | Null if unmatched or if the list is unavailable |
+| Product rating count | Natural log of 1 + product `rating_number`, then standardized | Null if unmatched or invalid |
+| Deviation from product average | Review rating minus product `average_rating`, then standardized | Null if unmatched or invalid |
 
-```python
-from pathlib import Path
+The published configuration has 3 columns. The expanded configuration has 10 columns before optional image and snapshot features. All standardization statistics are fitted on **the 24,000 source training reviews only** and reused on dev and test. Optional features with missing values are mapped to the source-train mean, equivalent to 0 after scaling. Enabling an optional feature with zero observed source-train values raises an error.
 
-from milestone3.review_data import (
-    TEST_SPLITS,
-    load_auxiliary_train,
-    load_source_data,
-    load_test_split,
-)
+The source-train positive share was **73.0% at 1 star** and **41.6% at 5 stars**. With the expanded definitions above, single-feature source-train ROC-AUC was **0.699** for digit density, **0.680** for title length, and **0.650** for body breaks. These are descriptive feature checks, not model results.
 
-data_dir = Path("data")
-train, dev, metadata_scaler = load_source_data(data_dir)
+## 3. Feature sources and limits
 
-# Use this split for the domain-adversarial run.
-auxiliary = load_auxiliary_train(data_dir, metadata_scaler)
+The first three features come from the existing review JSONL. Digit density, title word count, and paragraph markers use that same text. A body break is a formatting proxy. Literal decimal digits can count parts of model names, versions, and prices. The loader parses `user_id` and the original numeric timestamp from `category:product:user:timestamp`. Neither is part of the feature matrix. Each test row has an evaluation group with rating, verified status, and a title-plus-body word-count interval (0–49, 50–99, 100–199, or 200+).
 
-for name in TEST_SPLITS:
-    test = load_test_split(data_dir, name, metadata_scaler)
-    print(name, len(test), test.metadata.shape)
-```
+The builder matches review images using the review ID and joins product fields by category and parent ASIN. The item data is an **Amazon Reviews 2023 snapshot**. Rating counts and product averages can include ratings made after the historical review date. Any result using those fields should be described as a snapshot-based experiment. Snapshot features are opt-in. Build options and feature ordering distinguish this follow-up from the published M3 run.
 
-Each `ReviewSplit` exposes `texts`, `review_ids`, `metadata`, `labels` and `domain_labels`. Text uses M2's `title </s> body` formatting. Metadata is a `float32` array with one row per review and three columns in this order:
+The new DANN pool uses 2021 Electronics and 2015–2018 Books, Home & Kitchen, and Beauty & Personal Care. The builder excludes all dev/test product IDs and exact normalized title/body matches from the labeled splits. The JSONL output contains title and body only. The loader assigns auxiliary domain label 1 in memory and supplies no helpfulness labels.
 
-1. Star rating.
-2. Verified purchase encoded as `0` or `1`.
-3. `log(1 + word count)`, where the word count is the number of whitespace-delimited words in the full title and body before tokenization.
+[Amazon Reviews 2023 schema](https://amazon-reviews-2023.github.io/)
 
-The loader fits `StandardScaler` on source training metadata alone and uses it for all other splits. Reuse the returned scaler for both runs and for inference. A separate inference process can recover the same scaler by loading the same source training data. The loader reports the file and line if rating or verified-purchase data does not match the repository schema.
+## 4. Overlap check
 
-For training, pass the metadata row to the helpfulness head together with the encoded text representation. Compute helpfulness loss on labeled source reviews and domain loss on source and auxiliary reviews. The domain head receives the text representation. In evaluation, keep the original zero-based row index as `row_id` and use `review_ids[row_id]` if writing the optional `id` field. The loader preserves JSONL order, including for the five test splits.
+Across the original source and auxiliary train files versus dev and the five test files, **all 12 comparisons returned zero shared product IDs, review IDs, and normalized review texts**.
 
-## Data checks
+## 5. Length audit at 256 tokens
 
-Reproduce the audit from the repository root:
+The model input is `title </s> body` (body only for an empty title). The audit counts RoBERTa byte-level BPE tokens before truncation, including the opening and closing special tokens. The positive share is conditional on the review exceeding 256 tokens.
+
+| Split | Total | Over 256 | Over 256 share | Positive among over 256 | Positive share |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Source train | 24,000 | 2,641 | 11.00% | 2,509 | 95.00% |
+| Electronics 2015–2018 test | 3,000 | 331 | 11.03% | 317 | 95.77% |
+| Electronics 2021 test | 5,000 | 403 | 8.06% | 386 | 95.78% |
+| Books test | 5,000 | 700 | 14.00% | 602 | 86.00% |
+| Home & Kitchen test | 5,000 | 245 | 4.90% | 231 | 94.29% |
+| Beauty & Personal Care test | 5,000 | 211 | 4.22% | 203 | 96.21% |
+
+Counts were computed with an offline byte-level BPE implementation using merge blob `226b0752cac7789c48f0cb3ec53eda48b7be36cc`. The training run used `FacebookAI/roberta-base` revision `e2da8e2f811d1448a5b465c236feacd80ffbac7b` with Transformers 4.51.3. The following command cross-checks with the exact Hugging Face fast tokenizer when that revision is available. The offline values differ from the preliminary 11.6% and 94.7% notes.
 
 ```bash
-python -m milestone3.review_data --data-dir data
+python -m milestone3.audit_token_lengths --data-dir data
 ```
 
-The audit covered all **74,000 reviews** in the eight files above. All star ratings and verified-purchase values were present and valid, and all reviews had nonempty combined text. Both training splits were compared independently with source dev and each of the five test splits. All 12 comparisons had **zero shared product IDs, zero shared review IDs and zero shared normalized title-and-body strings**. Text normalization lowercases and collapses whitespace, following the dataset builder.
+## 6. Two source-training examples
 
-The audited data snapshot is commit `738a000007eca32be598a0737c39099496c1e4f8`. The feature definition follows the [M2 report](https://docs.google.com/document/d/1trh6uCrfT1c2g7qSww4ZDCVsQJ3lX42V45LDUXg-D1w/edit) and [M2 baseline code](https://github.com/CKSF/5300CISProj/blob/738a000007eca32be598a0737c39099496c1e4f8/milestone2/simple-baseline.py).
+The examples use raw features prior to standardization, with no account IDs shown. Label 1 means at least three helpful votes. Label 0 means zero helpful votes.
+
+| Field | Example A | Example B |
+| --- | --- | --- |
+| Input | One Star `</s>` Not working with smart things and I can't get it off of my system... Waste of 50 dollars... | Five Stars `</s>` Despite the fact that this case does not fully accommodate my GT 8.0, it is very well constructed, |
+| Rating and one-hot | 1, `[1, 0, 0, 0, 0]` | 5, `[0, 0, 0, 0, 1]` |
+| Verified purchase | 1 | 1 |
+| Total words and title words | 20 and 2 | 20 and 2 |
+| Digits per word | 2 / 20 = 0.10 | 2 / 20 = 0.10 |
+| Body break | 0 | 0 |
+| Helpful votes and label | 3, **1** | 0, **0** |
+
+## Reproduce the expanded data build
+
+```bash
+python build_dataset.py --existing-data data --out data_m3 \
+  --enrich-metadata --aux-per-domain 5000
+python -m milestone3.review_data --data-dir data_m3
+```
+
+The example requests up to 5,000 auxiliary reviews per domain. The builder records the actual counts and raw-field coverage in `data_m3/stats.json` and preserves the original review order. To use local raw files, pass repeatable `--src Category=/path/reviews.jsonl.gz` and `--meta-src Category=/path/meta.jsonl.gz`. The raw joins, evaluation groups and auxiliary exclusions passed a fixture run. A full build is pending access to the upstream raw files.
+
+For the updated trainer, call `load_source_data("data_m3", expanded=True, include_images=True)` and `load_auxiliary_train("data_m3", target_domains=True)`. Enable `include_snapshot=True` only if the experiment includes the 2023 snapshot features. Keep the same fitted scaler for dev/test in both runs, and apply the auxiliary batch to domain loss only. The original training script is configured for the published 3-column setup and the 24,000-row original auxiliary file.
