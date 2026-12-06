@@ -1,8 +1,7 @@
  # Milestone 3 Data Handoff
 
-**Owner:** Robert  
+**Owner:** Qingyang Feng 
 **Course deadline:** December 7, 2026 (Milestone 3).  
-**Robert’s team handoff deadline:** Time awaiting team confirmation.
 
 ## 1. Version and sample counts
 
