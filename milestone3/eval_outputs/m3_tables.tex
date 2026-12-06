@@ -1,0 +1,18 @@
+% ================= LATEX TABLE 1: MAIN RESULTS =================
+\begin{table*}[t]
+\centering\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+\textbf{System} & \textbf{Elec 15--18 (In-Dist)} & \textbf{Elec 2021 (Time)} & \textbf{Books (Cat.)} & \textbf{Home \& Kit. (Cat.)} & \textbf{Beauty (Cat.)} \\
+\midrule
+Word-Count Baseline & 0.7647 / 0.7647 / 0.8435 & 0.7404 / 0.7403 / 0.8129 & 0.7638 / 0.7636 / 0.8244 & 0.7492 / 0.7485 / 0.8232 & 0.7438 / 0.7429 / 0.8207 \\
+TF-IDF + Metadata & 0.7947 / 0.7947 / 0.8681 & 0.7472 / 0.7470 / 0.8257 & 0.7718 / 0.7718 / 0.8405 & 0.7592 / 0.7578 / 0.8406 & 0.7460 / 0.7443 / 0.8327 \\
+M2 RoBERTa (Text-only) & 0.7997 / 0.7996 / 0.8737 & 0.7568 / 0.7568 / 0.8305 & 0.7556 / 0.7541 / 0.8343 & 0.7620 / 0.7616 / 0.8386 & 0.7356 / 0.7332 / 0.8202 \\
+M3 +Meta RoBERTa & 0.7990 / 0.7990 / 0.8717 & 0.7538 / 0.7538 / 0.8294 & 0.7724 / 0.7721 / 0.8433 & 0.7664 / 0.7659 / 0.8413 & 0.7464 / 0.7458 / 0.8272 \\
+M3 +Meta+DANN (Ext 1) & 0.7973 / 0.7973 / 0.8732 & 0.7560 / 0.7560 / 0.8303 & 0.7732 / 0.7732 / 0.8421 & 0.7644 / 0.7636 / 0.8431 & 0.7458 / 0.7434 / 0.8302 \\
+\bottomrule
+\end{tabular}}
+\caption{Main evaluation results (Accuracy / Macro-F1 / ROC-AUC) across all five test splits (commit \texttt{23dceb7}).}
+\label{tab:m3_main_results}
+\end{table*}
