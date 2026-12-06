@@ -4,7 +4,9 @@
 **Course deadline:** December 7, 2026 (Milestone 3).   
 
 ## 1. Version and sample counts
-Data preparation code is available at commit `c6d161999d7048ea34c22395451bcdcddf3a964f`. The audited JSONL files match the input checksums recorded in `training.json` and `training_dann.json` at [commit `23dceb789f58bbf46983213892672eafac163450`](https://github.com/CKSF/5300CISProj/commit/23dceb789f58bbf46983213892672eafac163450). The published training and evaluation at that commit used the three original metadata features and the 2019–2020 Electronics auxiliary split. Use that commit to reproduce the published results.
+Data preparation code is available at commit `c6d161999d7048ea34c22395451bcdcddf3a964f`. 
+
+The audited JSONL files match the input checksums recorded in `training.json` and `training_dann.json` at [commit `23dceb789f58bbf46983213892672eafac163450`](https://github.com/CKSF/5300CISProj/commit/23dceb789f58bbf46983213892672eafac163450). The published training and evaluation at that commit used the three original metadata features and the 2019–2020 Electronics auxiliary split. Use that commit to reproduce the published results.
 
 | Split | JSONL path under the data directory | Rows |
 | --- | --- | ---: |
