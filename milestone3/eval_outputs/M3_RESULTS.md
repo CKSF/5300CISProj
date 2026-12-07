@@ -18,6 +18,8 @@ Paired bootstrap: 10,000 resamples, seed 0. Accuracy in %; `*` = 95% CI excludes
 | RoBERTa + exposure, wide & deep | 81.43 / 81.43 / 0.896 (49.6%) | 78.00 / 78.00 / 0.855 (49.9%) | 76.76 / 76.66 / 0.841 (56.5%) | 78.66 / 78.57 / 0.867 (43.7%) | 76.00 / 75.67 / 0.850 (38.4%) | 77.14 |
 | RoBERTa text ⊕ metadata (late fusion) | 82.33 / 82.33 / 0.900 (48.3%) | 78.20 / 78.19 / 0.859 (48.4%) | 77.86 / 77.85 / 0.848 (52.5%) | 79.46 / 79.43 / 0.874 (45.9%) | 76.66 / 76.55 / 0.853 (43.1%) | 77.99 |
 | RoBERTa + exposure ⊕ metadata (late fusion) | 81.67 / 81.66 / 0.898 (48.1%) | 77.88 / 77.88 / 0.859 (48.7%) | 78.24 / 78.21 / 0.848 (54.0%) | 79.30 / 79.26 / 0.873 (45.7%) | 76.80 / 76.66 / 0.854 (42.2%) | 78.11 |
+| Metadata only, no snapshot fields (LR, 4 features) | 79.43 / 79.43 / 0.875 (49.2%) | 75.36 / 75.36 / 0.829 (49.6%) | 77.66 / 77.64 / 0.847 (47.0%) | 79.12 / 79.06 / 0.864 (44.6%) | 76.20 / 76.06 / 0.852 (42.5%) | 77.66 |
+| RoBERTa text ⊕ metadata, no snapshot fields (late fusion) | 80.73 / 80.73 / 0.890 (48.4%) | 76.74 / 76.74 / 0.839 (50.0%) | 77.94 / 77.94 / 0.846 (50.5%) | 79.28 / 79.22 / 0.867 (44.6%) | 76.48 / 76.33 / 0.847 (42.0%) | 77.90 |
 
 ## Accuracy differences (points) with 95% CI
 
@@ -45,5 +47,10 @@ Paired bootstrap: 10,000 resamples, seed 0. Accuracy in %; `*` = 95% CI excludes
 | RoBERTa text ⊕ metadata (late fusion) − TF-IDF + exposure metadata (LR) | +0.03 [-0.77, +0.83] | +0.00 [-0.66, +0.66] | +0.26 [-0.44, +0.94] | +0.38 [-0.36, +1.10] | -0.54 [-1.32, +0.22] |
 | RoBERTa + exposure ⊕ metadata (late fusion) − Metadata only (LR, 8 features) | +0.80 [-0.20, +1.77] | +0.02 [-0.72, +0.76] | +0.36 [-0.42, +1.12] | +0.04 [-0.76, +0.84] | -0.34 [-1.14, +0.46] |
 | RoBERTa + exposure ⊕ metadata (late fusion) − TF-IDF + exposure metadata (LR) | -0.63 [-1.47, +0.20] | -0.32 [-1.02, +0.36] | +0.64 [-0.08, +1.36] | +0.22 [-0.54, +1.00] | -0.40 [-1.16, +0.36] |
+| RoBERTa text ⊕ metadata, no snapshot fields (late fusion) − RoBERTa text only (M2) | +0.77 [-0.20, +1.73] | +1.06 [+0.24, +1.88]* | +2.38 [+1.54, +3.22]* | +3.08 [+2.22, +3.92]* | +2.92 [+2.10, +3.72]* |
+| RoBERTa text ⊕ metadata, no snapshot fields (late fusion) − TF-IDF + metadata (M2) | +1.27 [+0.30, +2.20]* | +2.02 [+1.12, +2.92]* | +0.76 [-0.02, +1.54] | +3.36 [+2.44, +4.28]* | +1.88 [+1.02, +2.76]* |
+| RoBERTa text ⊕ metadata, no snapshot fields (late fusion) − RoBERTa text only (M3 script) | +1.43 [+0.73, +2.10]* | +1.04 [+0.40, +1.70]* | +1.42 [+0.90, +1.94]* | +3.56 [+2.94, +4.20]* | +2.08 [+1.52, +2.66]* |
+| RoBERTa text ⊕ metadata, no snapshot fields (late fusion) − Metadata only, no snapshot fields (LR, 4 features) | +1.30 [+0.33, +2.27]* | +1.38 [+0.54, +2.20]* | +0.28 [-0.50, +1.06] | +0.16 [-0.60, +0.92] | +0.28 [-0.50, +1.08] |
+| RoBERTa text ⊕ metadata (late fusion) − RoBERTa text ⊕ metadata, no snapshot fields (late fusion) | +1.60 [+0.80, +2.43]* | +1.46 [+0.76, +2.14]* | -0.08 [-0.82, +0.66] | +0.18 [-0.52, +0.90] | +0.18 [-0.52, +0.88] |
 
-RoBERTa runs: seed 42, one Tesla T4 (Colab), fp16, best epoch by source-dev accuracy. Late fusion: 9-weight logistic regression fit on source dev (5-fold CV for C). Metadata-only and TF-IDF + exposure LR: fit on source train.
+RoBERTa runs: seed 42, one Tesla T4 (Colab), fp16, best epoch by source-dev accuracy. Late fusion: logistic regression on [RoBERTa logit; metadata] fit on source dev (5-fold CV for C). Metadata-only and TF-IDF + exposure LR: fit on source train. "No snapshot fields" = rating, verified purchase, log length, images.
