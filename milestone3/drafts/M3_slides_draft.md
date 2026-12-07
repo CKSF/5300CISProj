@@ -113,7 +113,7 @@ in the wrong place.
 - Luu et al. (2022): temporal misalignment; fixed test year, equal-size training windows; reviews degrade slowly
 - Liu et al. (2007): early-bird bias in helpfulness votes
 - Danescu-Niculescu-Mizil et al. (2009): votes depend on rating vs. product average
-- Ganin et al. (2016): domain-adversarial training (tried in Extension 1)
+- Ganin et al. (2016): domain-adversarial training (tried in our first attempt)
 
 **Speaker notes**
 Kim et al. gave us the feature baseline. Chen et al. showed category transfer hurts. Luu et al.
@@ -142,39 +142,40 @@ which tells you how much of this task is length. Fine-tuned RoBERTa is best on t
 
 ---
 
-## Slide 9 — What M2 told us
+## Slide 9 — What went wrong first
 
 **On slide**
-- M2 RoBERTa (text only) loses to TF-IDF + metadata on Books and Beauty; over-predicts "helpful" on Books (57.8%)
-- First try (base metadata: rating, verified, length; + DANN) only caught up with TF-IDF, nothing on 2021; DANN changed nothing
-- But a review can only get votes if shoppers see it → exposure depends on the product, not the text
-- → Extension 1: give RoBERTa **exposure metadata**
+- First try: RoBERTa + rating/verified/length (+ DANN) → ≤ 1.7 pts, significant on 2 of 5 splits, never beats TF-IDF
+- Votes need viewers → add exposure metadata (product #ratings, rating vs. product average, images)
+- Still weak — and a logistic regression on the 8 metadata features alone, **no text**, beat our fine-tuned model on every split
+- → The model was not using the metadata. Fix the fusion, not the features.
 
 **Speaker notes**
-Our first attempt gave RoBERTa the same metadata TF-IDF had. It closed the gap but did not beat
-anything, and domain-adversarial training changed nothing. So we asked what the label really
-measures: votes, and votes need viewers. How many people see a review depends on the product.
+Our first extension gave RoBERTa the metadata TF-IDF had, and the gains were small. Adding exposure
+metadata helped a bit, but then we ran the obvious check: a logistic regression on just eight
+metadata numbers, no text, beat our fine-tuned model everywhere. So the information was there and
+the model ignored it.
 
 ---
 
-## Slide 10 — Extension 1: method
+## Slide 10 — Extension 1: three ways to fuse
 
-**On slide** (diagram: review text → RoBERTa → h; [h ; m] → 2-layer head → helpful?)
-- Full fine-tuning of RoBERTa-base, same script for every arm, only m changes
-- m = base (rating, verified, log length) + review has images
-  + product popularity: log(1 + #ratings), product avg rating, rating − avg, |rating − avg|
-- Controls: text only (same script), base only, base + images; DANN arm from the first try
-- Single seed, 1× T4 (~21 min/arm), checkpoint by source dev; paired bootstrap 95% CIs
+**On slide** (three small diagrams)
+- Early fusion: [h ; m] → 2-layer head (first attempt)
+- Wide & deep: early fusion + linear m → logit, heads at lr 1e-3
+- Late fusion: fine-tuned text RoBERTa → logit; LR on [logit ; m], fit on source dev (≤ 9 weights)
+- m = review-level (rating, verified, length, images) or + exposure (product #ratings, avg rating, rating − avg, |rating − avg|)
+- RoBERTa always fully fine-tuned; seed 42, 1× T4; paired bootstrap 95% CIs
 
 **Speaker notes**
-Architecture is unchanged: the RoBERTa sentence vector is concatenated with the metadata vector.
-The new part is product-level exposure: how many ratings the product has, and how far this
-review's stars are from the product average. We train controls with the same script so the only
-thing that changes is the metadata.
+Eight numbers next to a 768-dimensional vector, trained at the encoder's tiny learning rate, get
+drowned out. Wide and deep adds a direct linear path from the metadata to the output. Late fusion
+keeps the fine-tuned text model as is and learns a small logistic regression on its score plus the
+metadata, on the development set.
 
 ---
 
-## Slide 11 — Extension 1: results
+## Slide 11 — Results
 
 **On slide** — accuracy (%)
 
@@ -182,31 +183,34 @@ thing that changes is the metadata.
 |---|---|---|---|---|---|
 | TF-IDF + metadata (M2) | 79.5 | 74.7 | 77.2 | 75.9 | 74.6 |
 | RoBERTa text (M2) | 80.0 | 75.7 | 75.6 | 76.2 | 73.6 |
-| + base metadata | 79.9 | 75.4 | 77.2 | 76.6 | 74.6 |
-| + base + DANN | 79.7 | 75.6 | 77.3 | 76.4 | 74.6 |
-| **+ exposure metadata** | 80.2 | **77.0** | **76.6** | **77.3** | **74.9** |
+| Early fusion, exposure | 80.2 | 77.0 | 76.6 | 77.3 | 74.9 |
+| Wide & deep, exposure | 81.4 | 78.0 | 76.8 | 78.7 | 76.0 |
+| **Late fusion, exposure** | **82.3** | **78.2** | **77.9** | **79.5** | **76.7** |
+| Metadata only (LR, 8) | 80.9 | 77.9 | 77.9 | 79.3 | 77.1 |
 
-- Bold = significant vs. M2 RoBERTa: +1.1 to +1.3 on **all four shifted sets**
-- vs. TF-IDF: +2.3 on 2021, +1.4 on Home & K. (significant); ties elsewhere
-- Highest ROC-AUC on 4 of 5 splits (2021: 0.848 vs. 0.831)
+- Late fusion vs. M2 RoBERTa: **+2.3 to +3.3 on all 5 splits**, every CI lower bound > +1.3
+- Leak-free check: same RoBERTa + only review-level features → +1.0 to +3.6, significant on all 5
+- Wide & deep (end-to-end) also significant on all 5 vs. M2
 
 **Speaker notes**
-Exposure metadata is the first extension that beats the M2 baseline significantly on every shifted
-test set, and the only one that helps 2021. Images alone add nothing; the gain comes from the
-product-level fields, and it is largest on 2021, where reviews had the least time to collect votes.
+Late fusion beats the Milestone 2 RoBERTa by two to three points on every test set, far beyond the
+one-point noise we see from setup changes. The same holds without any product statistics: adding
+just four review-level features to the same model is significant everywhere. Wide and deep, the
+end-to-end version, is also significant everywhere but a bit behind.
 
 ---
 
-## Slide 12 — Caveats, takeaways, next steps
+## Slide 12 — What it tells us
 
 **On slide**
-- Caveat: product #ratings / avg rating are 2023 snapshots → fine for ranking existing reviews, optimistic at posting time
-- Caveat: setup alone moves accuracy ~1 pt (same-script text vs. M2); vs. that control only 2021 and Home & K. are significant; one seed
-- Takeaway: the shift gap is partly a **label** effect (exposure), not just language
-- Next: 3 seeds; time-correct product stats; Extension 2 — train on 2012–14 / 2015–18 / 2019–20, test 2021 → language change or vote time?
+- In Electronics (source, 2021) text adds +1.3 over metadata alone; in new categories: +0.2, n.s.
+  → what transfers across categories is the metadata, not what RoBERTa learned from Electronics text
+- Exposure: many ratings → *fewer* votes per review (weight −0.6); disagreeing with the average → more (+0.6)
+- Caveats: product stats are 2023 snapshots (leak-free variant agrees); combiner fit on dev; one seed
+- Next: 3 seeds; Extension 2 — train on 2012–14 / 2015–18 / 2019–20, test 2021: language change or vote exposure?
 
 **Speaker notes**
-Two honest caveats: the product statistics come from 2023, and a single seed with a setup that
-alone moves results by a point. Our takeaway is that part of what looks like domain shift is really
-how many people saw the review. For the final report we test that directly with the three training
-windows. Thanks!
+The interesting part is where the text still helps. Within Electronics it adds over a point beyond
+the metadata; in new categories it adds nothing measurable. That is our answer so far to where a
+fine-tuned classifier fails: its text knowledge does not travel across categories. Next we add
+seeds and run the time-window experiment. Thanks!
