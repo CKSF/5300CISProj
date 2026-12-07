@@ -9,6 +9,7 @@ Run from the project root (one arm per call; see milestone3/README.md):
     python milestone3/train_extension1.py --features exposure_clean  # + review images
     python milestone3/train_extension1.py --features exposure        # + product snapshot fields
     python milestone3/train_extension1.py --features base --dann     # + domain-adversarial head
+    python milestone3/train_extension1.py --features exposure --fusion wide  # + linear metadata path
     python milestone3/train_extension1.py --features exposure --smoke-test-only --device cpu
 
 Training saves `last.pt` after every epoch and resumes from it, so a Colab disconnect only
@@ -68,6 +69,7 @@ SETTINGS = {
     "grl_lambda": 0.10,
     "positive_threshold": 0.5,
 }
+WIDE_HEAD_LR = 1e-3  # --fusion wide: learning rate of the heads (the encoder keeps SETTINGS["lr"])
 
 
 @dataclass
@@ -75,6 +77,7 @@ class Experiment:
     mode: str
     features: str
     use_dann: bool
+    fusion: str
     seed: int
     data_dir: Path
     output_dir: Path
@@ -95,8 +98,8 @@ class Experiment:
         return len(FEATURE_SETS[self.features])
 
 
-def mode_name(features, use_dann):
-    return f"roberta_{features}" + ("_dann" if use_dann else "")
+def mode_name(features, use_dann, fusion="concat"):
+    return f"roberta_{features}" + ("_wide" if fusion == "wide" else "") + ("_dann" if use_dann else "")
 
 
 def prepare_experiment(args, device):
@@ -126,7 +129,9 @@ def prepare_experiment(args, device):
     tokenizer = AutoTokenizer.from_pretrained(
         SETTINGS["model_name"], revision=SETTINGS["model_revision"], use_fast=True
     )
-    mode = mode_name(args.features, args.dann)
+    if args.fusion == "wide" and args.features == "none":
+        raise ValueError("--fusion wide needs metadata; use --features base/exposure_clean/exposure.")
+    mode = mode_name(args.features, args.dann, args.fusion)
     manifest = {
         "mode": mode,
         "seed": args.seed,
@@ -138,11 +143,13 @@ def prepare_experiment(args, device):
         "precision": "fp16 AMP" if device.type == "cuda" else "float32",
         "selection_metric": "source_dev_accuracy",
     }
+    if args.fusion == "wide":  # only added for wide runs, so earlier concat checkpoints still match
+        manifest.update(fusion="wide", head_lr=WIDE_HEAD_LR)
     print(f"{mode} · seed {args.seed} · metadata = {list(FEATURE_SETS[args.features])}")
     print(f"Source train = {len(source_train):,} | dev = {len(source_dev):,}"
           + (f" | auxiliary = {len(aux_train):,}" if aux_train is not None else ""))
     return Experiment(
-        mode=mode, features=args.features, use_dann=args.dann, seed=args.seed,
+        mode=mode, features=args.features, use_dann=args.dann, fusion=args.fusion, seed=args.seed,
         data_dir=data_dir, output_dir=args.output_dir.resolve(), device=device,
         tokenizer=tokenizer, source_train=source_train, source_dev=source_dev,
         aux_train=aux_train, metadata_scaler=scaler, manifest=manifest,
@@ -164,9 +171,11 @@ class ReviewModel(nn.Module):
     """RoBERTa first-token state, concatenated with metadata, then a two-layer head.
 
     With n_metadata = 0 this is the same architecture without metadata (text-only control).
+    With wide=True a linear metadata -> logit path is added to the head's output ("wide & deep"),
+    so the model can always fall back on a logistic regression over the metadata.
     """
 
-    def __init__(self, encoder, n_metadata, use_dann):
+    def __init__(self, encoder, n_metadata, use_dann, wide=False):
         super().__init__()
         self.encoder = encoder
         width = encoder.config.hidden_size
@@ -179,6 +188,7 @@ class ReviewModel(nn.Module):
             nn.Linear(width, 2),
         )
         self.domain_head = nn.Linear(width, 2) if use_dann else None
+        self.metadata_logits = nn.Linear(n_metadata, 2) if wide else None
 
     def encode(self, batch):
         states = self.encoder(
@@ -187,8 +197,11 @@ class ReviewModel(nn.Module):
         return states[:, 0]
 
     def predict_helpfulness(self, text_features, metadata):
-        combined = torch.cat((text_features, metadata.to(text_features.dtype)), dim=-1)
-        return self.helpfulness_head(combined)
+        metadata = metadata.to(text_features.dtype)
+        logits = self.helpfulness_head(torch.cat((text_features, metadata), dim=-1))
+        if self.metadata_logits is not None:
+            logits = logits + self.metadata_logits(metadata)
+        return logits
 
     def predict_domain(self, text_features, coefficient):
         return self.domain_head(GradientReversal.apply(text_features, coefficient))
@@ -201,7 +214,20 @@ def build_pretrained_model(run):
         add_pooling_layer=False,
         use_safetensors=True,
     )
-    return ReviewModel(encoder, run.n_metadata, run.use_dann).to(run.device)
+    return ReviewModel(encoder, run.n_metadata, run.use_dann, run.fusion == "wide").to(run.device)
+
+
+def make_optimizer(run, model):
+    """AdamW; with --fusion wide the randomly initialized heads get their own, larger learning rate."""
+    if run.fusion != "wide":
+        return torch.optim.AdamW(model.parameters(), lr=SETTINGS["lr"], weight_decay=SETTINGS["weight_decay"])
+    encoder = list(model.encoder.parameters())
+    encoder_ids = {id(parameter) for parameter in encoder}
+    heads = [parameter for parameter in model.parameters() if id(parameter) not in encoder_ids]
+    return torch.optim.AdamW(
+        [{"params": encoder, "lr": SETTINGS["lr"]}, {"params": heads, "lr": WIDE_HEAD_LR}],
+        weight_decay=SETTINGS["weight_decay"],
+    )
 
 
 def make_loader(run, split, batch_size, *, shuffle_seed=None, limit=None):
@@ -322,9 +348,7 @@ def train(run):
     aux_loader = (make_loader(run, run.aux_train, SETTINGS["batch_size"], shuffle_seed=run.seed + 1)
                   if run.use_dann else None)
 
-    optimizer = torch.optim.AdamW(
-        model.parameters(), lr=SETTINGS["lr"], weight_decay=SETTINGS["weight_decay"]
-    )
+    optimizer = make_optimizer(run, model)
     total_steps = len(source_loader) * SETTINGS["epochs"]
     scheduler = get_linear_schedule_with_warmup(
         optimizer, int(SETTINGS["warmup_fraction"] * total_steps), total_steps
@@ -446,7 +470,7 @@ def smoke_test(run):
     if run.use_dann:
         auxiliary = to_device(run, next(iter(make_loader(run, run.aux_train, batch_size, limit=batch_size))))
     assert source["metadata"].shape == (batch_size, run.n_metadata)
-    optimizer = torch.optim.AdamW(model.parameters(), lr=SETTINGS["lr"])
+    optimizer = make_optimizer(run, model)
     embeddings = model.encoder.embeddings.word_embeddings.weight
     before = embeddings[:1].detach().clone()
 
@@ -465,6 +489,8 @@ def smoke_test(run):
         assert torch.any(metadata_weights != 0), "Metadata columns received no gradient."
     if run.use_dann:
         assert model.domain_head.weight.grad is not None
+    if model.metadata_logits is not None:
+        assert torch.any(model.metadata_logits.weight.grad != 0), "Wide metadata path received no gradient."
     scaler.step(optimizer)
     scaler.update()
     assert not torch.equal(before, embeddings[:1].detach()), "The RoBERTa encoder did not update."
@@ -489,7 +515,7 @@ def restore_best(run):
     if checkpoint["epoch"] != summary["best_epoch"]:
         raise ValueError(f"{run.mode}: best.pt and training.json do not match.")
     encoder = RobertaModel(RobertaConfig.from_dict(checkpoint["encoder_config"]), add_pooling_layer=False)
-    model = ReviewModel(encoder, run.n_metadata, run.use_dann)
+    model = ReviewModel(encoder, run.n_metadata, run.use_dann, run.fusion == "wide")
     model.load_state_dict(checkpoint["state_dict"])
     return model.to(run.device)
 
@@ -527,6 +553,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--features", choices=tuple(FEATURE_SETS), default="exposure")
     parser.add_argument("--dann", action="store_true", help="Add the domain-adversarial head.")
+    parser.add_argument("--fusion", choices=("concat", "wide"), default="concat",
+                        help="concat: [h; m] -> head (M3 runs). wide: + linear m -> logit path, heads at lr 1e-3.")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--data-dir", type=Path, default=DEFAULT_DATA_DIR)
     parser.add_argument("--output-dir", type=Path, default=None,
@@ -537,7 +565,7 @@ def main():
     actions.add_argument("--predict-only", action="store_true", help="Use the saved best checkpoint.")
     args = parser.parse_args()
     if args.output_dir is None:
-        args.output_dir = MILESTONE_DIR / "outputs" / mode_name(args.features, args.dann) / f"seed{args.seed}"
+        args.output_dir = MILESTONE_DIR / "outputs" / mode_name(args.features, args.dann, args.fusion) / f"seed{args.seed}"
 
     device_name = args.device
     if device_name == "auto":

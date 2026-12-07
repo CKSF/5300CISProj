@@ -18,7 +18,7 @@ from sklearn.metrics import f1_score, roc_auc_score
 
 MILESTONE_DIR = Path(__file__).resolve().parent
 ROOT = MILESTONE_DIR.parent
-DATA_DIR = ROOT / "data" / "data_m3"
+DATA_DIR = Path(__import__("os").environ.get("M3_DATA_DIR", ROOT / "data" / "data_m3"))
 SPLITS = {
     "electronics_2015_2018": "Elec 15–18",
     "shift_electronics_2021": "Elec 2021",
@@ -35,10 +35,19 @@ SYSTEMS = {  # key: (label, file prefix)
     "base_dann": ("RoBERTa + base metadata + DANN", MILESTONE_DIR / "extension1_predictions/roberta_metadata_dann"),
     "clean": ("RoBERTa + base + images", NEW / "roberta_exposure_clean"),
     "exposure": ("RoBERTa + exposure metadata", NEW / "roberta_exposure"),
+    "meta": ("Metadata only (LR, 8 features)", NEW / "meta_lr"),
+    "tfidf_exp": ("TF-IDF + exposure metadata (LR)", NEW / "tfidf_exposure"),
+    "wide": ("RoBERTa + exposure, wide & deep", NEW / "roberta_exposure_wide"),
+    "late_text": ("RoBERTa text ⊕ metadata (late fusion)", NEW / "late_roberta_none"),
+    "late_exp": ("RoBERTa + exposure ⊕ metadata (late fusion)", NEW / "late_roberta_exposure"),
 }
 COMPARISONS = [  # (a, b): accuracy of a minus b
     ("exposure", "m2"), ("exposure", "tfidf"), ("base", "m2"), ("exposure", "text"), ("exposure", "base"),
     ("clean", "m2"), ("clean", "text"), ("base", "text"), ("text", "m2"), ("base_dann", "base"),
+    ("meta", "m2"), ("exposure", "meta"),
+    ("wide", "m2"), ("wide", "text"), ("wide", "meta"), ("wide", "tfidf_exp"),
+    ("late_text", "m2"), ("late_text", "tfidf"), ("late_text", "meta"), ("late_text", "tfidf_exp"),
+    ("late_exp", "meta"), ("late_exp", "tfidf_exp"),
 ]
 
 
