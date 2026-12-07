@@ -1,12 +1,18 @@
-"""Train and evaluate both CIS 5300 Milestone 3 Extension 1 models.
+"""Train one CIS 5300 Milestone 3 Extension 1 arm: fully fine-tuned RoBERTa + metadata (+ DANN).
 
-Install PyTorch for your device and install the other dependencies with:
-    python -m pip install "transformers==4.51.3" scikit-learn
+Install PyTorch for your device and the other dependencies with:
+    python -m pip install "transformers==4.51.3" scikit-learn tqdm
 
-Run from the project root:
-    python milestone3/train_extension1.py
-    python milestone3/train_extension1.py --predict-only
-    python milestone3/train_extension1.py --smoke-test-only --device cpu
+Run from the project root (one arm per call; see milestone3/README.md):
+    python milestone3/train_extension1.py --features none            # text-only control
+    python milestone3/train_extension1.py --features base            # rating, verified, length
+    python milestone3/train_extension1.py --features exposure_clean  # + review images
+    python milestone3/train_extension1.py --features exposure        # + product snapshot fields
+    python milestone3/train_extension1.py --features base --dann     # + domain-adversarial head
+    python milestone3/train_extension1.py --features exposure --smoke-test-only --device cpu
+
+Training saves `last.pt` after every epoch and resumes from it, so a Colab disconnect only
+loses the current epoch. Predictions (source dev + 5 test splits) go to <output-dir>/predictions/.
 """
 
 import argparse
@@ -16,7 +22,6 @@ import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from zipfile import ZIP_DEFLATED, ZipFile
 from zlib import crc32
 
 import numpy as np
@@ -24,7 +29,6 @@ import sklearn
 import torch
 import transformers
 from sklearn.metrics import accuracy_score, f1_score, roc_auc_score
-from sklearn.preprocessing import StandardScaler
 from torch import nn
 from torch.nn import functional as F
 from torch.utils.data import DataLoader
@@ -39,7 +43,8 @@ from transformers import (
 
 from review_data import (
     AUXILIARY_SPLIT,
-    METADATA_FIELDS,
+    DEFAULT_DATA_DIR,
+    FEATURE_SETS,
     SOURCE_SPLIT,
     TEST_SPLITS,
     ReviewSplit,
@@ -50,12 +55,9 @@ from review_data import (
 
 
 MILESTONE_DIR = Path(__file__).resolve().parent
-PROJECT_ROOT = MILESTONE_DIR.parent
-DATA_DIR = PROJECT_ROOT / "data"
 SETTINGS = {
     "model_name": "FacebookAI/roberta-base",
     "model_revision": "e2da8e2f811d1448a5b465c236feacd80ffbac7b",
-    "seed": 42,
     "epochs": 3,
     "batch_size": 8,
     "eval_batch_size": 32,
@@ -66,72 +68,84 @@ SETTINGS = {
     "grl_lambda": 0.10,
     "positive_threshold": 0.5,
 }
-MODES = {"roberta_metadata": False, "roberta_metadata_dann": True}
-DEFAULT_OUTPUT_DIR = MILESTONE_DIR / "outputs" / f"seed{SETTINGS['seed']}"
 
 
 @dataclass
 class Experiment:
+    mode: str
+    features: str
+    use_dann: bool
+    seed: int
+    data_dir: Path
     output_dir: Path
     device: torch.device
     tokenizer: PreTrainedTokenizerFast
     source_train: ReviewSplit
     source_dev: ReviewSplit
-    aux_train: ReviewSplit
-    metadata_scaler: StandardScaler
+    aux_train: ReviewSplit | None
+    metadata_scaler: object
     manifest: dict
 
     @property
     def use_amp(self):
         return self.device.type == "cuda"
 
+    @property
+    def n_metadata(self):
+        return len(FEATURE_SETS[self.features])
 
-def prepare_experiment(output_dir, device):
+
+def mode_name(features, use_dann):
+    return f"roberta_{features}" + ("_dann" if use_dann else "")
+
+
+def prepare_experiment(args, device):
+    data_dir = args.data_dir.resolve()
     required_files = (
         MILESTONE_DIR / "review_data.py",
-        DATA_DIR / SOURCE_SPLIT / "train.jsonl",
-        DATA_DIR / SOURCE_SPLIT / "dev.jsonl",
-        DATA_DIR / AUXILIARY_SPLIT / "train.jsonl",
-        *(DATA_DIR / name / "test.jsonl" for name in TEST_SPLITS),
+        data_dir / SOURCE_SPLIT / "train.jsonl",
+        data_dir / SOURCE_SPLIT / "dev.jsonl",
+        *((data_dir / AUXILIARY_SPLIT / "train.jsonl",) if args.dann else ()),
+        *(data_dir / name / "test.jsonl" for name in TEST_SPLITS),
     )
     data_version = {}
     for path in required_files:
         if not path.is_file():
             raise FileNotFoundError(f"Missing project input: {path}")
-        data_version[path.relative_to(PROJECT_ROOT).as_posix()] = f"{crc32(path.read_bytes()):08x}"
+        key = path.name if path.parent == MILESTONE_DIR else path.relative_to(data_dir).as_posix()
+        data_version[key] = f"{crc32(path.read_bytes()):08x}"
 
-    source_train, source_dev, metadata_scaler = load_source_data(DATA_DIR)
-    aux_train = load_auxiliary_train(DATA_DIR, metadata_scaler)
-    if (len(source_train), len(source_dev), len(aux_train)) != (24000, 3000, 24000):
-        raise ValueError("Source train/dev or auxiliary row counts differ from the M3 handoff.")
+    source_train, source_dev, scaler = load_source_data(data_dir, args.features)
+    aux_train = load_auxiliary_train(data_dir, scaler, args.features) if args.dann else None
+    if (len(source_train), len(source_dev)) != (24000, 3000):
+        raise ValueError("Source train/dev row counts differ from the M3 handoff.")
     assert source_train.labels is not None and set(source_train.domain_labels) == {0}
-    assert aux_train.labels is None and set(aux_train.domain_labels) == {1}
+    if aux_train is not None:
+        assert aux_train.labels is None and set(aux_train.domain_labels) == {1}
 
     tokenizer = AutoTokenizer.from_pretrained(
         SETTINGS["model_name"], revision=SETTINGS["model_revision"], use_fast=True
     )
+    mode = mode_name(args.features, args.dann)
     manifest = {
+        "mode": mode,
+        "seed": args.seed,
         "settings": SETTINGS.copy(),
         "data_crc32": data_version,
-        "metadata_fields": list(METADATA_FIELDS),
-        "metadata_mean": metadata_scaler.mean_.tolist(),
-        "metadata_scale": metadata_scaler.scale_.tolist(),
+        "metadata_fields": list(FEATURE_SETS[args.features]),
+        "metadata_mean": np.asarray(scaler.mean_).tolist(),
+        "metadata_scale": np.asarray(scaler.scale_).tolist(),
         "precision": "fp16 AMP" if device.type == "cuda" else "float32",
         "selection_metric": "source_dev_accuracy",
     }
-    print(
-        f"Source train = {len(source_train):,} | dev = {len(source_dev):,} "
-        f"| auxiliary = {len(aux_train):,}"
-    )
+    print(f"{mode} · seed {args.seed} · metadata = {list(FEATURE_SETS[args.features])}")
+    print(f"Source train = {len(source_train):,} | dev = {len(source_dev):,}"
+          + (f" | auxiliary = {len(aux_train):,}" if aux_train is not None else ""))
     return Experiment(
-        output_dir=output_dir,
-        device=device,
-        tokenizer=tokenizer,
-        source_train=source_train,
-        source_dev=source_dev,
-        aux_train=aux_train,
-        metadata_scaler=metadata_scaler,
-        manifest=manifest,
+        mode=mode, features=args.features, use_dann=args.dann, seed=args.seed,
+        data_dir=data_dir, output_dir=args.output_dir.resolve(), device=device,
+        tokenizer=tokenizer, source_train=source_train, source_dev=source_dev,
+        aux_train=aux_train, metadata_scaler=scaler, manifest=manifest,
     )
 
 
@@ -147,14 +161,19 @@ class GradientReversal(torch.autograd.Function):
 
 
 class ReviewModel(nn.Module):
-    def __init__(self, encoder, use_dann):
+    """RoBERTa first-token state, concatenated with metadata, then a two-layer head.
+
+    With n_metadata = 0 this is the same architecture without metadata (text-only control).
+    """
+
+    def __init__(self, encoder, n_metadata, use_dann):
         super().__init__()
         self.encoder = encoder
         width = encoder.config.hidden_size
         dropout = encoder.config.hidden_dropout_prob
         self.helpfulness_head = nn.Sequential(
             nn.Dropout(dropout),
-            nn.Linear(width + len(METADATA_FIELDS), width),
+            nn.Linear(width + n_metadata, width),
             nn.Tanh(),
             nn.Dropout(dropout),
             nn.Linear(width, 2),
@@ -175,14 +194,14 @@ class ReviewModel(nn.Module):
         return self.domain_head(GradientReversal.apply(text_features, coefficient))
 
 
-def build_pretrained_model(use_dann, device):
+def build_pretrained_model(run):
     encoder = RobertaModel.from_pretrained(
         SETTINGS["model_name"],
         revision=SETTINGS["model_revision"],
         add_pooling_layer=False,
         use_safetensors=True,
     )
-    return ReviewModel(encoder, use_dann).to(device)
+    return ReviewModel(encoder, run.n_metadata, run.use_dann).to(run.device)
 
 
 def make_loader(run, split, batch_size, *, shuffle_seed=None, limit=None):
@@ -260,6 +279,12 @@ def write_json(path, value):
     temporary.replace(path)
 
 
+def atomic_save(value, path):
+    temporary = path.with_suffix(".tmp")
+    torch.save(value, temporary)
+    temporary.replace(path)
+
+
 def check_experiment(run, saved, *, for_prediction=False):
     current = run.manifest
     if for_prediction:
@@ -269,39 +294,33 @@ def check_experiment(run, saved, *, for_prediction=False):
         raise ValueError("Saved data or settings differ. Use the original inputs or a new --output-dir.")
 
 
-def read_summary(run, mode, path, *, for_prediction=False):
-    summary = json.loads(path.read_text(encoding="utf-8"))
-    if summary["mode"] != mode or summary["use_dann"] != MODES[mode]:
-        raise ValueError(f"Training summary at {path} belongs to another model.")
-    check_experiment(run, summary["experiment"], for_prediction=for_prediction)
-    return summary
+def runtime_info(run):
+    return {
+        "python": sys.version.split()[0],
+        "torch": str(torch.__version__),
+        "transformers": transformers.__version__,
+        "scikit_learn": sklearn.__version__,
+        "gpu": torch.cuda.get_device_name(run.device) if run.use_amp else None,
+    }
 
 
-def train_arm(run, mode):
-    use_dann = MODES[mode]
-    run_dir = run.output_dir / mode
-    run_dir.mkdir(parents=True, exist_ok=True)
-    best_path = run_dir / "best.pt"
-    summary_path = run_dir / "training.json"
+def train(run):
+    run.output_dir.mkdir(parents=True, exist_ok=True)
+    best_path = run.output_dir / "best.pt"
+    last_path = run.output_dir / "last.pt"
+    summary_path = run.output_dir / "training.json"
     if summary_path.is_file() and best_path.is_file():
-        previous = read_summary(run, mode, summary_path)
-        print(f"{mode}: reusing the completed epoch {previous['best_epoch']} checkpoint.")
+        previous = json.loads(summary_path.read_text(encoding="utf-8"))
+        check_experiment(run, previous["experiment"])
+        print(f"{run.mode}: already trained (best epoch {previous['best_epoch']}); skipping training.")
         return
-    if best_path.is_file():
-        previous_best = torch.load(best_path, map_location="cpu", weights_only=True)
-        check_experiment(run, previous_best["experiment"])
-        if previous_best["mode"] != mode:
-            raise ValueError(f"Checkpoint at {best_path} belongs to another model.")
-        del previous_best
-        print(f"{mode}: restarting the incomplete training run.")
 
-    seed = SETTINGS["seed"]
-    seed_run(seed)
-    model = build_pretrained_model(use_dann, run.device)
-    batch_size = SETTINGS["batch_size"]
-    source_loader = make_loader(run, run.source_train, batch_size, shuffle_seed=seed)
+    seed_run(run.seed)
+    model = build_pretrained_model(run)
+    source_loader = make_loader(run, run.source_train, SETTINGS["batch_size"], shuffle_seed=run.seed)
     dev_loader = make_loader(run, run.source_dev, SETTINGS["eval_batch_size"])
-    aux_loader = make_loader(run, run.aux_train, batch_size, shuffle_seed=seed + 1) if use_dann else None
+    aux_loader = (make_loader(run, run.aux_train, SETTINGS["batch_size"], shuffle_seed=run.seed + 1)
+                  if run.use_dann else None)
 
     optimizer = torch.optim.AdamW(
         model.parameters(), lr=SETTINGS["lr"], weight_decay=SETTINGS["weight_decay"]
@@ -311,25 +330,44 @@ def train_arm(run, mode):
         optimizer, int(SETTINGS["warmup_fraction"] * total_steps), total_steps
     )
     scaler = torch.amp.GradScaler(run.device.type, enabled=run.use_amp)
-    best_accuracy = -1.0
-    best_epoch = None
-    history = []
+    best_accuracy, best_epoch, history, start_epoch = -1.0, None, [], 1
 
-    for epoch in range(1, SETTINGS["epochs"] + 1):
+    if last_path.is_file():
+        state = torch.load(last_path, map_location="cpu", weights_only=False)
+        check_experiment(run, state["experiment"])
+        model.load_state_dict(state["model"])
+        optimizer.load_state_dict(state["optimizer"])
+        scheduler.load_state_dict(state["scheduler"])
+        scaler.load_state_dict(state["scaler"])
+        torch.set_rng_state(state["cpu_rng"])
+        if run.use_amp and state.get("cuda_rng") is not None:
+            torch.cuda.set_rng_state_all(state["cuda_rng"])
+        best_accuracy, best_epoch, history = state["best_accuracy"], state["best_epoch"], state["history"]
+        start_epoch = state["epoch"] + 1
+        # Replay the shuffles of finished epochs so the data order matches an uninterrupted run.
+        for _ in range(state["epoch"]):
+            list(source_loader.sampler)
+            if aux_loader is not None:
+                list(aux_loader.sampler)
+        print(f"{run.mode}: resuming after epoch {state['epoch']}.")
+        del state
+
+    for epoch in range(start_epoch, SETTINGS["epochs"] + 1):
         started_at = time.monotonic()
         model.train()
         helpfulness_total = domain_total = 0.0
         skipped_steps = 0
-        auxiliary_batches = iter(aux_loader) if use_dann else None
-        progress = tqdm(source_loader, desc=f"{mode} · epoch {epoch}/{SETTINGS['epochs']}")
+        auxiliary_batches = iter(aux_loader) if run.use_dann else None
+        progress = tqdm(source_loader, desc=f"{run.mode} · epoch {epoch}/{SETTINGS['epochs']}",
+                        mininterval=30)
 
         for source_batch in progress:
             source_batch = to_device(run, source_batch)
-            aux_batch = to_device(run, next(auxiliary_batches)) if use_dann else None
+            aux_batch = to_device(run, next(auxiliary_batches)) if run.use_dann else None
             optimizer.zero_grad(set_to_none=True)
             with torch.autocast(run.device.type, dtype=torch.float16, enabled=run.use_amp):
                 help_loss, domain_loss = compute_losses(model, source_batch, aux_batch)
-                loss = help_loss + domain_loss if use_dann else help_loss
+                loss = help_loss + domain_loss if run.use_dann else help_loss
 
             scaler.scale(loss).backward()
             old_scale = scaler.get_scale()
@@ -341,7 +379,7 @@ def train_arm(run, mode):
                 skipped_steps += 1
 
             helpfulness_total += help_loss.detach().item()
-            if use_dann:
+            if run.use_dann:
                 domain_total += domain_loss.detach().item()
 
         scores = helpfulness_scores(run, model, dev_loader)
@@ -350,7 +388,7 @@ def train_arm(run, mode):
         metrics = {
             "epoch": epoch,
             "train_helpfulness_loss": helpfulness_total / len(source_loader),
-            "train_domain_loss": domain_total / len(source_loader) if use_dann else None,
+            "train_domain_loss": domain_total / len(source_loader) if run.use_dann else None,
             "dev_accuracy": float(accuracy_score(labels, predictions)),
             "dev_macro_f1": float(f1_score(labels, predictions, average="macro")),
             "dev_roc_auc": float(roc_auc_score(labels, scores)),
@@ -358,56 +396,63 @@ def train_arm(run, mode):
             "seconds": round(time.monotonic() - started_at, 1),
         }
         history.append(metrics)
-        print(metrics)
+        print(metrics, flush=True)
 
         if metrics["dev_accuracy"] > best_accuracy:
-            best_accuracy = metrics["dev_accuracy"]
-            best_epoch = epoch
-            temporary = best_path.with_suffix(".tmp")
-            torch.save({
+            best_accuracy, best_epoch = metrics["dev_accuracy"], epoch
+            atomic_save({
                 "state_dict": model.state_dict(),
                 "encoder_config": model.encoder.config.to_dict(),
                 "experiment": run.manifest,
-                "mode": mode,
                 "epoch": epoch,
-            }, temporary)
-            temporary.replace(best_path)
+            }, best_path)
+        if epoch < SETTINGS["epochs"]:
+            atomic_save({
+                "model": model.state_dict(),
+                "optimizer": optimizer.state_dict(),
+                "scheduler": scheduler.state_dict(),
+                "scaler": scaler.state_dict(),
+                "cpu_rng": torch.get_rng_state(),
+                "cuda_rng": torch.cuda.get_rng_state_all() if run.use_amp else None,
+                "experiment": run.manifest,
+                "epoch": epoch,
+                "best_accuracy": best_accuracy,
+                "best_epoch": best_epoch,
+                "history": history,
+            }, last_path)
 
     write_json(summary_path, {
-        "mode": mode,
-        "use_dann": use_dann,
+        "mode": run.mode,
         "experiment": run.manifest,
         "source_updates_per_epoch": len(source_loader),
         "best_epoch": best_epoch,
         "epochs": history,
-        "runtime": {
-            "python": sys.version.split()[0],
-            "torch": str(torch.__version__),
-            "transformers": transformers.__version__,
-            "scikit_learn": sklearn.__version__,
-            "gpu": torch.cuda.get_device_name(run.device) if run.use_amp else None,
-        },
+        "runtime": runtime_info(run),
     })
-    print(f"{mode}: best epoch = {best_epoch}, dev accuracy = {best_accuracy:.4f}")
+    last_path.unlink(missing_ok=True)
+    print(f"{run.mode}: best epoch = {best_epoch}, dev accuracy = {best_accuracy:.4f}")
 
 
-def smoke_test(run, use_dann):
-    seed_run(SETTINGS["seed"])
-    model = build_pretrained_model(use_dann, run.device)
+def smoke_test(run):
+    feature = torch.tensor([1.0], requires_grad=True)
+    GradientReversal.apply(feature, SETTINGS["grl_lambda"]).sum().backward()
+    torch.testing.assert_close(feature.grad, torch.tensor([-SETTINGS["grl_lambda"]]))
+
+    seed_run(run.seed)
+    model = build_pretrained_model(run)
     batch_size = SETTINGS["batch_size"]
-    source_loader = make_loader(run, run.source_train, batch_size, limit=batch_size)
-    source = to_device(run, next(iter(source_loader)))
+    source = to_device(run, next(iter(make_loader(run, run.source_train, batch_size, limit=batch_size))))
     auxiliary = None
-    if use_dann:
-        aux_loader = make_loader(run, run.aux_train, batch_size, limit=batch_size)
-        auxiliary = to_device(run, next(iter(aux_loader)))
+    if run.use_dann:
+        auxiliary = to_device(run, next(iter(make_loader(run, run.aux_train, batch_size, limit=batch_size))))
+    assert source["metadata"].shape == (batch_size, run.n_metadata)
     optimizer = torch.optim.AdamW(model.parameters(), lr=SETTINGS["lr"])
     embeddings = model.encoder.embeddings.word_embeddings.weight
     before = embeddings[:1].detach().clone()
 
     with torch.autocast(run.device.type, dtype=torch.float16, enabled=run.use_amp):
         help_loss, domain_loss = compute_losses(model, source, auxiliary)
-        loss = help_loss + domain_loss if use_dann else help_loss
+        loss = help_loss + domain_loss if run.use_dann else help_loss
     assert torch.isfinite(loss).item()
     scaler = torch.amp.GradScaler(run.device.type, init_scale=128, enabled=run.use_amp)
     scaler.scale(loss).backward()
@@ -415,44 +460,36 @@ def smoke_test(run, use_dann):
     encoder_gradient = embeddings.grad[0]
     assert torch.isfinite(encoder_gradient).all() and torch.any(encoder_gradient != 0)
     assert model.helpfulness_head[-1].weight.grad is not None
-    if use_dann:
+    if run.n_metadata:
+        metadata_weights = model.helpfulness_head[1].weight.grad[:, -run.n_metadata:]
+        assert torch.any(metadata_weights != 0), "Metadata columns received no gradient."
+    if run.use_dann:
         assert model.domain_head.weight.grad is not None
     scaler.step(optimizer)
     scaler.update()
     assert not torch.equal(before, embeddings[:1].detach()), "The RoBERTa encoder did not update."
 
-    dev_loader = make_loader(run, run.source_dev, batch_size, limit=batch_size)
-    scores = helpfulness_scores(run, model, dev_loader)
-    assert len(scores) == min(batch_size, len(run.source_dev))
-    print(f"{'DANN' if use_dann else 'Metadata'} smoke test OK | loss = {loss.item():.4f}")
+    scores = helpfulness_scores(run, model, make_loader(run, run.source_dev, batch_size, limit=batch_size))
+    assert len(scores) == batch_size
+    print(f"{run.mode} smoke test OK | loss = {loss.item():.4f} | metadata dims = {run.n_metadata}")
+    del model, optimizer
+    if run.use_amp:
+        torch.cuda.empty_cache()
 
 
-def run_smoke_tests(run):
-    feature = torch.tensor([1.0], requires_grad=True)
-    coefficient = SETTINGS["grl_lambda"]
-    GradientReversal.apply(feature, coefficient).sum().backward()
-    torch.testing.assert_close(feature.grad, torch.tensor([-coefficient]))
-    for use_dann in MODES.values():
-        smoke_test(run, use_dann)
-        if run.use_amp:
-            torch.cuda.empty_cache()
-
-
-def restore_best(run, mode):
-    run_dir = run.output_dir / mode
-    summary_path = run_dir / "training.json"
-    best_path = run_dir / "best.pt"
+def restore_best(run):
+    summary_path = run.output_dir / "training.json"
+    best_path = run.output_dir / "best.pt"
     if not summary_path.is_file() or not best_path.is_file():
-        raise FileNotFoundError(f"{mode}: missing training.json or best.pt under {run_dir}.")
-    summary = read_summary(run, mode, summary_path, for_prediction=True)
+        raise FileNotFoundError(f"{run.mode}: missing training.json or best.pt under {run.output_dir}.")
+    summary = json.loads(summary_path.read_text(encoding="utf-8"))
+    check_experiment(run, summary["experiment"], for_prediction=True)
     checkpoint = torch.load(best_path, map_location="cpu", weights_only=True)
     check_experiment(run, checkpoint["experiment"], for_prediction=True)
-    if checkpoint["mode"] != mode or checkpoint["epoch"] != summary["best_epoch"]:
-        raise ValueError(f"{mode}: best.pt and training.json do not match.")
-    encoder = RobertaModel(
-        RobertaConfig.from_dict(checkpoint["encoder_config"]), add_pooling_layer=False
-    )
-    model = ReviewModel(encoder, MODES[mode])
+    if checkpoint["epoch"] != summary["best_epoch"]:
+        raise ValueError(f"{run.mode}: best.pt and training.json do not match.")
+    encoder = RobertaModel(RobertaConfig.from_dict(checkpoint["encoder_config"]), add_pooling_layer=False)
+    model = ReviewModel(encoder, run.n_metadata, run.use_dann)
     model.load_state_dict(checkpoint["state_dict"])
     return model.to(run.device)
 
@@ -471,50 +508,36 @@ def write_predictions(path, scores, review_ids):
     temporary.replace(path)
 
 
-def predict_arm(run, mode, output_dir):
-    model = restore_best(run, mode)
-    files = []
-    for split_name in TEST_SPLITS:
-        split = load_test_split(DATA_DIR, split_name, run.metadata_scaler)
-        assert split.labels is None
-        loader = make_loader(run, split, SETTINGS["eval_batch_size"])
-        scores = helpfulness_scores(run, model, loader)
-        path = output_dir / f"{mode}.{split_name}.jsonl"
-        write_predictions(path, scores, split.review_ids)
-        files.append(path)
-        print(f"{path.name} · {len(scores):,} rows")
-    return files
-
-
-def export_predictions(run):
-    output_dir = MILESTONE_DIR / "extension1_predictions"
+def predict(run):
+    model = restore_best(run)
+    output_dir = run.output_dir / "predictions"
     output_dir.mkdir(parents=True, exist_ok=True)
-    files = []
-    for mode in MODES:
-        files.extend(predict_arm(run, mode, output_dir))
-        if run.use_amp:
-            torch.cuda.empty_cache()
-
-    target = run.output_dir / "predictions_for_C.zip"
-    temporary = target.with_suffix(".tmp")
-    with ZipFile(temporary, "w", compression=ZIP_DEFLATED) as bundle:
-        for path in files:
-            bundle.write(path, arcname=path.name)
-    temporary.replace(target)
-    print(f"Packed {len(files)} prediction files: {target}")
+    splits = [("dev", run.source_dev)] + [
+        (name, load_test_split(run.data_dir, name, run.metadata_scaler, run.features))
+        for name in TEST_SPLITS
+    ]
+    for name, split in splits:
+        scores = helpfulness_scores(run, model, make_loader(run, split, SETTINGS["eval_batch_size"]))
+        path = output_dir / f"{run.mode}.{name}.jsonl"
+        write_predictions(path, scores, split.review_ids)
+        print(f"{path.name} · {len(scores):,} rows")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument(
-        "--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR,
-        help=f"Checkpoints, training logs, and predictions (default: {DEFAULT_OUTPUT_DIR})",
-    )
+    parser.add_argument("--features", choices=tuple(FEATURE_SETS), default="exposure")
+    parser.add_argument("--dann", action="store_true", help="Add the domain-adversarial head.")
+    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--data-dir", type=Path, default=DEFAULT_DATA_DIR)
+    parser.add_argument("--output-dir", type=Path, default=None,
+                        help="Checkpoints, logs, predictions (default: milestone3/outputs/<mode>/seed<seed>)")
     parser.add_argument("--device", choices=("auto", "cuda", "cpu"), default="auto")
-    modes = parser.add_mutually_exclusive_group()
-    modes.add_argument("--smoke-test-only", action="store_true", help="Verify both models on one batch.")
-    modes.add_argument("--predict-only", action="store_true", help="Use the saved best checkpoints.")
+    actions = parser.add_mutually_exclusive_group()
+    actions.add_argument("--smoke-test-only", action="store_true", help="Check one training step.")
+    actions.add_argument("--predict-only", action="store_true", help="Use the saved best checkpoint.")
     args = parser.parse_args()
+    if args.output_dir is None:
+        args.output_dir = MILESTONE_DIR / "outputs" / mode_name(args.features, args.dann) / f"seed{args.seed}"
 
     device_name = args.device
     if device_name == "auto":
@@ -526,16 +549,13 @@ def main():
 
     device = torch.device(device_name)
     print(f"Device: {torch.cuda.get_device_name(device) if device.type == 'cuda' else device}")
-    run = prepare_experiment(args.output_dir.resolve(), device)
+    run = prepare_experiment(args, device)
     if not args.predict_only:
-        run_smoke_tests(run)
+        smoke_test(run)
         if args.smoke_test_only:
             return
-        for mode in MODES:
-            train_arm(run, mode)
-            if run.use_amp:
-                torch.cuda.empty_cache()
-    export_predictions(run)
+        train(run)
+    predict(run)
 
 
 if __name__ == "__main__":

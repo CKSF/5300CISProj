@@ -3,3 +3,8 @@ __pycache__/
 *.pyc
 # data.tar.gz is the same content as data/, compressed (also on Google Drive, see data.md)
 data.tar.gz
+
+# M3 local artifacts
+data/data_m3/
+milestone3/outputs/
+milestone3/m3_predictions/
