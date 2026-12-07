@@ -10,10 +10,10 @@ items still to confirm. Numbers: `milestone3/eval_outputs/M3_RESULTS.md` (single
 
 **On slide**
 - Where Does a Fine-Tuned Classifier Fail? Review-Helpfulness Prediction Under Time and Category Shift
-- Tianning Feng, Yang Hu, Zhaowen Gu, Qingyang Feng · CIS 5300 · Mentor: [TBD]
+- Tianning Feng, Yang Hu, Zhaowen Gu, Qingyang Feng · CIS 5300 · Mentor: Yihao Li (TA)
 
 **Speaker notes**
-Hi, we are [names]. Our project asks what happens to a fine-tuned text classifier when the reviews
+Hi, we are Tianning, Yang, Zhaowen and Qingyang. Our project asks what happens to a fine-tuned text classifier when the reviews
 it sees come from a later year or from a different product category than the ones it was trained on.
 
 ---
