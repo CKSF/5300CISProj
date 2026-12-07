@@ -40,6 +40,8 @@ SYSTEMS = {  # key: (label, file prefix)
     "wide": ("RoBERTa + exposure, wide & deep", NEW / "roberta_exposure_wide"),
     "late_text": ("RoBERTa text ⊕ metadata (late fusion)", NEW / "late_roberta_none"),
     "late_exp": ("RoBERTa + exposure ⊕ metadata (late fusion)", NEW / "late_roberta_exposure"),
+    "meta_clean": ("Metadata only, no snapshot fields (LR, 4 features)", NEW / "meta_lr_clean"),
+    "late_clean": ("RoBERTa text ⊕ metadata, no snapshot fields (late fusion)", NEW / "late_roberta_none_clean"),
 }
 COMPARISONS = [  # (a, b): accuracy of a minus b
     ("exposure", "m2"), ("exposure", "tfidf"), ("base", "m2"), ("exposure", "text"), ("exposure", "base"),
@@ -48,6 +50,8 @@ COMPARISONS = [  # (a, b): accuracy of a minus b
     ("wide", "m2"), ("wide", "text"), ("wide", "meta"), ("wide", "tfidf_exp"),
     ("late_text", "m2"), ("late_text", "tfidf"), ("late_text", "meta"), ("late_text", "tfidf_exp"),
     ("late_exp", "meta"), ("late_exp", "tfidf_exp"),
+    ("late_clean", "m2"), ("late_clean", "tfidf"), ("late_clean", "text"), ("late_clean", "meta_clean"),
+    ("late_text", "late_clean"),
 ]
 
 

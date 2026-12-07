@@ -8,6 +8,9 @@ Writes prediction files to milestone3/m3_predictions/ that eval_m3.py scores:
     tfidf_exposure   TF-IDF (1-2 grams) + the 8 exposure features, logistic regression (source train)
     late_<model>     logistic regression on source dev over [logit of the RoBERTa score; 8 features],
                      for <model> = roberta_none (text-only RoBERTa) and roberta_exposure
+    meta_lr_clean, late_roberta_none_clean
+                     the same without the 2023 product-snapshot fields (rating, verified, length,
+                     images only), to bound how much of the gain depends on them
 
 The late-fusion combiner sees only source-dev labels (the RoBERTa checkpoint was selected on the
 same dev set, so the combiner is fit with 5-fold cross-validated regularization and has only 9
@@ -29,6 +32,7 @@ MILESTONE_DIR = Path(__file__).resolve().parent
 PREDICTIONS = MILESTONE_DIR / "m3_predictions"
 FEATURES = "exposure"
 FUSED_MODELS = ("roberta_none", "roberta_exposure")
+CLEAN_FEATURES = "exposure_clean"
 
 
 def read_scores(prefix, split, n):
@@ -51,6 +55,18 @@ def write(name, split, scores, review_ids):
         for row_id, (score, review_id) in enumerate(zip(scores, review_ids, strict=True)):
             handle.write(json.dumps({"row_id": row_id, "prediction": int(score >= 0.5),
                                      "score": round(float(score), 6), "id": review_id}) + "\n")
+
+
+def late_fusion(model, dev, splits, suffix=""):
+    if not (PREDICTIONS / f"{model}.dev.jsonl").is_file():
+        print(f"skip late_{model}{suffix}: {model}.dev.jsonl not found")
+        return
+    stack = lambda split, name: np.column_stack([logit(read_scores(model, name, len(split))), split.metadata])
+    combiner = LogisticRegressionCV(Cs=10, cv=5, max_iter=1000).fit(stack(dev, "dev"), dev.labels)
+    print(f"late_{model}{suffix}: C = {combiner.C_[0]:.3g}, RoBERTa-logit weight = {combiner.coef_[0][0]:.2f}")
+    for name, split in splits.items():
+        if name != "dev":
+            write(f"late_{model}{suffix}", name, combiner.predict_proba(stack(split, name))[:, 1], split.review_ids)
 
 
 def main():
@@ -77,15 +93,15 @@ def main():
         write("tfidf_exposure", name, tfidf.predict_proba(combined(split, text))[:, 1], split.review_ids)
 
     for model in FUSED_MODELS:
-        if not (PREDICTIONS / f"{model}.dev.jsonl").is_file():
-            print(f"skip late_{model}: {model}.dev.jsonl not found")
-            continue
-        stack = lambda split, name: np.column_stack([logit(read_scores(model, name, len(split))), split.metadata])
-        combiner = LogisticRegressionCV(Cs=10, cv=5, max_iter=1000).fit(stack(dev, "dev"), dev.labels)
-        print(f"late_{model}: C = {combiner.C_[0]:.3g}, RoBERTa-logit weight = {combiner.coef_[0][0]:.2f}")
-        for name, split in splits.items():
-            if name != "dev":
-                write(f"late_{model}", name, combiner.predict_proba(stack(split, name))[:, 1], split.review_ids)
+        late_fusion(model, dev, splits)
+
+    clean_train, clean_dev, clean_scaler = load_source_data(args.data_dir, CLEAN_FEATURES)
+    clean_splits = {"dev": clean_dev, **{name: load_test_split(args.data_dir, name, clean_scaler, CLEAN_FEATURES)
+                                         for name in TEST_SPLITS}}
+    clean_meta = LogisticRegression(max_iter=1000).fit(clean_train.metadata, clean_train.labels)
+    for name, split in clean_splits.items():
+        write("meta_lr_clean", name, clean_meta.predict_proba(split.metadata)[:, 1], split.review_ids)
+    late_fusion("roberta_none", clean_dev, clean_splits, suffix="_clean")
     print(f"Wrote predictions to {PREDICTIONS}")
 
 

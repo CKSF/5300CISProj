@@ -13,6 +13,11 @@ Paired bootstrap: 10,000 resamples, seed 0. Accuracy in %; `*` = 95% CI excludes
 | RoBERTa + base metadata + DANN | 79.73 / 79.73 / 0.873 (49.7%) | 75.60 / 75.60 / 0.830 (49.2%) | 77.32 / 77.32 / 0.842 (51.1%) | 76.44 / 76.36 / 0.843 (44.1%) | 74.58 / 74.34 / 0.830 (40.3%) | 76.11 |
 | RoBERTa + base + images | 80.40 / 80.40 / 0.882 (49.3%) | 76.06 / 76.06 / 0.833 (49.5%) | 76.00 / 75.94 / 0.837 (54.9%) | 76.28 / 76.21 / 0.847 (44.8%) | 74.46 / 74.24 / 0.830 (40.8%) | 75.58 |
 | RoBERTa + exposure metadata | 80.23 / 80.23 / 0.885 (48.8%) | 77.00 / 77.00 / 0.848 (48.6%) | 76.64 / 76.59 / 0.840 (54.8%) | 77.34 / 77.28 / 0.853 (44.7%) | 74.90 / 74.71 / 0.836 (41.3%) | 76.29 |
+| Metadata only (LR, 8 features) | 80.87 / 80.87 / 0.888 (49.4%) | 77.86 / 77.85 / 0.857 (47.4%) | 77.88 / 77.88 / 0.848 (50.6%) | 79.26 / 79.23 / 0.871 (46.5%) | 77.14 / 77.04 / 0.853 (43.3%) | 78.09 |
+| TF-IDF + exposure metadata (LR) | 82.30 / 82.30 / 0.897 (49.0%) | 78.20 / 78.18 / 0.858 (46.8%) | 77.60 / 77.59 / 0.847 (51.8%) | 79.08 / 79.02 / 0.873 (44.6%) | 77.20 / 77.02 / 0.855 (41.2%) | 77.96 |
+| RoBERTa + exposure, wide & deep | 81.43 / 81.43 / 0.896 (49.6%) | 78.00 / 78.00 / 0.855 (49.9%) | 76.76 / 76.66 / 0.841 (56.5%) | 78.66 / 78.57 / 0.867 (43.7%) | 76.00 / 75.67 / 0.850 (38.4%) | 77.14 |
+| RoBERTa text ⊕ metadata (late fusion) | 82.33 / 82.33 / 0.900 (48.3%) | 78.20 / 78.19 / 0.859 (48.4%) | 77.86 / 77.85 / 0.848 (52.5%) | 79.46 / 79.43 / 0.874 (45.9%) | 76.66 / 76.55 / 0.853 (43.1%) | 77.99 |
+| RoBERTa + exposure ⊕ metadata (late fusion) | 81.67 / 81.66 / 0.898 (48.1%) | 77.88 / 77.88 / 0.859 (48.7%) | 78.24 / 78.21 / 0.848 (54.0%) | 79.30 / 79.26 / 0.873 (45.7%) | 76.80 / 76.66 / 0.854 (42.2%) | 78.11 |
 
 ## Accuracy differences (points) with 95% CI
 
@@ -28,5 +33,17 @@ Paired bootstrap: 10,000 resamples, seed 0. Accuracy in %; `*` = 95% CI excludes
 | RoBERTa + base metadata − RoBERTa text only (M3 script) | +0.60 [-0.27, +1.47] | -0.32 [-1.02, +0.40] | +0.72 [+0.06, +1.38]* | +0.92 [+0.20, +1.64]* | +0.24 [-0.52, +1.00] |
 | RoBERTa text only (M3 script) − RoBERTa text only (M2) | -0.67 [-1.50, +0.17] | +0.02 [-0.66, +0.70] | +0.96 [+0.22, +1.70]* | -0.48 [-1.24, +0.26] | +0.84 [+0.06, +1.58]* |
 | RoBERTa + base metadata + DANN − RoBERTa + base metadata | -0.17 [-0.80, +0.47] | +0.22 [-0.38, +0.80] | +0.08 [-0.50, +0.68] | -0.20 [-0.78, +0.36] | -0.06 [-0.76, +0.64] |
+| Metadata only (LR, 8 features) − RoBERTa text only (M2) | +0.90 [-0.40, +2.17] | +2.18 [+1.08, +3.28]* | +2.32 [+1.28, +3.36]* | +3.06 [+1.92, +4.18]* | +3.58 [+2.48, +4.66]* |
+| RoBERTa + exposure metadata − Metadata only (LR, 8 features) | -0.63 [-1.87, +0.60] | -0.86 [-1.84, +0.14] | -1.24 [-2.20, -0.30]* | -1.92 [-2.92, -0.90]* | -2.24 [-3.24, -1.22]* |
+| RoBERTa + exposure, wide & deep − RoBERTa text only (M2) | +1.47 [+0.43, +2.50]* | +2.32 [+1.40, +3.24]* | +1.20 [+0.32, +2.08]* | +2.46 [+1.50, +3.44]* | +2.44 [+1.46, +3.40]* |
+| RoBERTa + exposure, wide & deep − RoBERTa text only (M3 script) | +2.13 [+1.13, +3.13]* | +2.30 [+1.40, +3.18]* | +0.24 [-0.66, +1.14] | +2.94 [+1.98, +3.90]* | +1.60 [+0.66, +2.54]* |
+| RoBERTa + exposure, wide & deep − Metadata only (LR, 8 features) | +0.57 [-0.57, +1.70] | +0.14 [-0.74, +1.02] | -1.12 [-2.02, -0.24]* | -0.60 [-1.48, +0.30] | -1.14 [-2.04, -0.22]* |
+| RoBERTa + exposure, wide & deep − TF-IDF + exposure metadata (LR) | -0.87 [-1.83, +0.10] | -0.20 [-1.02, +0.62] | -0.84 [-1.70, +0.00] | -0.42 [-1.24, +0.40] | -1.20 [-2.06, -0.36]* |
+| RoBERTa text ⊕ metadata (late fusion) − RoBERTa text only (M2) | +2.37 [+1.37, +3.37]* | +2.52 [+1.58, +3.46]* | +2.30 [+1.46, +3.16]* | +3.26 [+2.32, +4.20]* | +3.10 [+2.20, +4.00]* |
+| RoBERTa text ⊕ metadata (late fusion) − TF-IDF + metadata (M2) | +2.87 [+1.80, +3.93]* | +3.48 [+2.50, +4.44]* | +0.68 [-0.22, +1.58] | +3.54 [+2.52, +4.54]* | +2.06 [+1.10, +3.02]* |
+| RoBERTa text ⊕ metadata (late fusion) − Metadata only (LR, 8 features) | +1.47 [+0.50, +2.40]* | +0.34 [-0.38, +1.06] | -0.02 [-0.74, +0.68] | +0.20 [-0.56, +0.96] | -0.48 [-1.28, +0.28] |
+| RoBERTa text ⊕ metadata (late fusion) − TF-IDF + exposure metadata (LR) | +0.03 [-0.77, +0.83] | +0.00 [-0.66, +0.66] | +0.26 [-0.44, +0.94] | +0.38 [-0.36, +1.10] | -0.54 [-1.32, +0.22] |
+| RoBERTa + exposure ⊕ metadata (late fusion) − Metadata only (LR, 8 features) | +0.80 [-0.20, +1.77] | +0.02 [-0.72, +0.76] | +0.36 [-0.42, +1.12] | +0.04 [-0.76, +0.84] | -0.34 [-1.14, +0.46] |
+| RoBERTa + exposure ⊕ metadata (late fusion) − TF-IDF + exposure metadata (LR) | -0.63 [-1.47, +0.20] | -0.32 [-1.02, +0.36] | +0.64 [-0.08, +1.36] | +0.22 [-0.54, +1.00] | -0.40 [-1.16, +0.36] |
 
-All M3-script runs: seed 42, one Tesla T4 (Colab), fp16, best epoch by source-dev accuracy (exposure 3, exposure_clean 3, none 2).
+RoBERTa runs: seed 42, one Tesla T4 (Colab), fp16, best epoch by source-dev accuracy. Late fusion: 9-weight logistic regression fit on source dev (5-fold CV for C). Metadata-only and TF-IDF + exposure LR: fit on source train.
