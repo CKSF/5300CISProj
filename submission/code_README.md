@@ -13,10 +13,10 @@ python -m pip install numpy scipy scikit-learn matplotlib tqdm torch "transforme
 | 2 | `milestone2/simple-baseline.py` | Majority class, word count ≥ 43, TF-IDF + metadata LR | CPU, ~15 s |
 | 3 | `milestone2/strong-baseline.py` | Published baseline: fine-tuned RoBERTa-base, text only (Milestone 2 run) | GPU |
 | 4 | `milestone3/train_extension1.py` | Extension 1: hyperparameter search, text-only / + metadata / + DANN, length ablations, 3 seeds | T4 GPU, ~13–20 min per run |
-| 5 | `milestone3/final_fusion.py` | Extension 2: late fusion of RoBERTa with metadata; metadata-only and TF-IDF + exposure controls | CPU, ~15 s |
-| 6 | `milestone3/final_eval.py` | Scores every system, mean ± SD over seeds, paired bootstrap 95% CIs → `FINAL_RESULTS.md` | CPU, ~15 s |
+| 5 | `milestone3/final_fusion.py` | Extension 2: late fusion of RoBERTa with metadata; controls: recalibrated RoBERTa logit, metadata-only LR, TF-IDF + exposure | CPU, ~15 s |
+| 6 | `milestone3/final_eval.py` | Scores every system (5 test sets + pooled shifted), mean ± SD over seeds, paired bootstrap 95% CIs, p-values, Holm correction over 150 tests, per-seed differences → `FINAL_RESULTS.md`, `results.json` | CPU, ~1 min |
 | 7 | `milestone3/error_sample.py` | Draws the 100 random late-fusion errors used in the error analysis | CPU, seconds |
-| 8 | `milestone3/make_figures.py` | Report and slide figures | CPU, seconds |
+| 8 | `milestone3/make_figures.py`, `milestone3/make_report_tables.py` | Report and slide figures; LaTeX tables of the report (`final_report/tables/`) | CPU, seconds |
 
 Other files: `build_dataset.py` (builds the splits from the raw Amazon Reviews 2023 files),
 `milestone3/review_data.py` (data loader and metadata features for Extension 2),
@@ -46,9 +46,10 @@ python milestone3/final_fusion.py
 # 6. all tables (writes milestone3/final_outputs/FINAL_RESULTS.md, results.json, tables.tex)
 python milestone3/final_eval.py
 
-# 7-8. error sample and figures
+# 7-8. error sample, figures and report tables
 python milestone3/error_sample.py
 python milestone3/make_figures.py
+python milestone3/make_report_tables.py
 ```
 
 Steps 3–4 need a GPU. To skip them, copy the submitted predictions from `../output/predictions/`

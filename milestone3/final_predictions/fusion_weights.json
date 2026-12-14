@@ -57,6 +57,27 @@
       "abs_rating_minus_average": 0.4836
     }
   },
+  "late_logit.seed42": {
+    "C": 0.0001,
+    "intercept": -0.007251957063588746,
+    "weights": {
+      "roberta_logit": 0.1599
+    }
+  },
+  "late_logit.seed43": {
+    "C": 0.000774263682681127,
+    "intercept": 0.01406062850214183,
+    "weights": {
+      "roberta_logit": 0.4823
+    }
+  },
+  "late_logit.seed44": {
+    "C": 0.000774263682681127,
+    "intercept": -0.004820630659279163,
+    "weights": {
+      "roberta_logit": 0.4809
+    }
+  },
   "meta_lr_clean": {
     "intercept": 0.06823666540718479,
     "weights": {

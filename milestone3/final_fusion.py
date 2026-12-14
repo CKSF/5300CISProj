@@ -12,6 +12,7 @@ Inputs
 Outputs, in milestone3/final_predictions/ (scored by milestone3/final_eval.py)
     late_text.seed<s>         LR on source dev over [RoBERTa logit; 8 exposure features]
     late_text_clean.seed<s>   the same with the 4 review-level features only (no 2023 snapshot fields)
+    late_logit.seed<s>        control: the same LR on the RoBERTa logit alone (recalibration, no metadata)
     meta_lr / meta_lr_clean   LR on source train over the 8 / 4 features, no text
     tfidf_exposure            TF-IDF (1-2 grams) + the 8 features, LR on source train
     fusion_weights.json       combiner weights, so the report can quote them
@@ -68,14 +69,14 @@ def load(data_dir, features):
     return train, dev, tests
 
 
-def late_fusion(name, arm, dev, tests, features, weights):
+def late_fusion(name, arm, dev, tests, features, weights, use_metadata=True):
     for seed in SEEDS:
         stack = lambda split, split_name: np.column_stack(
-            [read_logits(arm, seed, split_name, split.review_ids), split.metadata])
+            [read_logits(arm, seed, split_name, split.review_ids)] + ([split.metadata] if use_metadata else []))
         combiner = LogisticRegressionCV(Cs=10, cv=5, max_iter=1000).fit(stack(dev, "dev"), dev.labels)
         weights[f"{name}.seed{seed}"] = {
             "C": float(combiner.C_[0]), "intercept": float(combiner.intercept_[0]),
-            "weights": dict(zip(("roberta_logit",) + FEATURE_NAMES[features],
+            "weights": dict(zip(("roberta_logit",) + (FEATURE_NAMES[features] if use_metadata else ()),
                                 np.round(combiner.coef_[0], 4).tolist()))}
         for split_name, split in tests.items():
             write(f"{name}.seed{seed}", split_name, combiner.predict_proba(stack(split, split_name))[:, 1],
@@ -98,6 +99,8 @@ def main():
         for split_name, split in tests.items():
             write(f"meta_lr{suffix}", split_name, meta.predict_proba(split.metadata)[:, 1], split.review_ids)
         late_fusion(f"late_text{suffix}", "roberta_text", dev, tests, features, weights)
+        if features == "exposure":
+            late_fusion("late_logit", "roberta_text", dev, tests, features, weights, use_metadata=False)
 
         if features == "exposure":
             vectorizer = TfidfVectorizer(max_features=50000, ngram_range=(1, 2), min_df=2, sublinear_tf=True,

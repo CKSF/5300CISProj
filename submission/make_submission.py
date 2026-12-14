@@ -17,7 +17,7 @@ CODE = ["build_dataset.py", "milestone2/score.py", "milestone2/simple-baseline.p
         "milestone2/scoring.md", "milestone2/simple-baseline.md", "milestone2/strong-baseline.md",
         "milestone3/review_data.py", "milestone3/train_extension1.py", "milestone3/train_fusion_arms.py",
         "milestone3/final_fusion.py", "milestone3/final_eval.py", "milestone3/error_sample.py",
-        "milestone3/make_figures.py", "milestone3/audit_token_lengths.py", "milestone3/TRAINING_HANDOFF.md"]
+        "milestone3/make_figures.py", "milestone3/make_report_tables.py", "milestone3/audit_token_lengths.py", "milestone3/TRAINING_HANDOFF.md"]
 EXT1 = ROOT / "milestone3" / "CIS5300_M3_Extension1_Expanded" / "predictions"
 
 

@@ -1,11 +1,11 @@
 # Final presentation — speaker script
 
 About 7 minutes at ~150 words per minute. Slides: final_report/final_slides.pdf.
-Total: 867 words.
+Total: 1043 words.
 
-## Slide 1 — What Transfers When Helpfulness Prediction Shifts?  (~24 s)
+## Slide 1 — What Transfers When Helpfulness Prediction Shifts?  (~30 s)
 
-Hi, we are Tianning, Yang, Zhaowen and Qingyang. Our project asks what happens to a fine-tuned text classifier for review helpfulness when the reviews come from a later year or from a different product category than the ones it was trained on, and what actually transfers. Short answer: not the text knowledge, but information about how visible a review is.
+Hi, we are Tianning, Yang, Zhaowen and Qingyang. Our project asks what happens to a fine-tuned text classifier for review helpfulness when the reviews come from a later year or from a different product category than the ones it was trained on, and what actually transfers. Short answer: adding information about how visible a review is gives a significant gain under every shift, and on new categories that information does most of the work.
 
 ## Slide 2 — The task: will a review get at least 3 helpful votes?  (~37 s)
 
@@ -21,7 +21,7 @@ Our published baseline follows Boluki and colleagues: fine-tune RoBERTa-base on 
 
 ## Slide 5 — Extension 1: give RoBERTa the metadata, make it domain-invariant  (~30 s)
 
-Our first extension gave RoBERTa the review metadata through early fusion and added domain-adversarial training with unlabeled text from the target domains. Metadata helps, but only by half a point to one and a half points. DANN is the surprise: it has the best source dev accuracy of every model we trained, yet on Books it drops to sixty-five percent. So the only selection signal we have, source dev accuracy, picked the worst model.
+Our first extension gave RoBERTa the review metadata through early fusion and added domain-adversarial training with unlabeled text from the target domains. Metadata helps, but only by about eight tenths of a point on the shifted sets. DANN is the surprise: it has the best source dev accuracy of every model we trained, yet on Books it drops to sixty-five percent. So the only selection signal we have, source dev accuracy, picked the worst model.
 
 ## Slide 6 — DANN shifted the threshold, not the ranking  (~29 s)
 
@@ -31,18 +31,22 @@ Why did DANN fail? Its ranking is almost intact: ROC-AUC on Books only falls fro
 
 Extension two treats exposure directly. We add four product-level features: how many ratings the product has, its average rating, and how far this review's stars are from that average. Instead of concatenating them inside the network, we stack: a small logistic regression on the RoBERTa logit plus eight features, fit on source dev. The learned weights make sense: images and disagreement with the consensus help, while a popular product hurts, because the review competes with thousands of others.
 
-## Slide 8 — Late fusion is best or tied for best on every test set  (~34 s)
+## Slide 8 — Late fusion: +2.3 points under shift, significant everywhere  (~37 s)
 
-Here is the main result. The red bars are late fusion. It improves on the same text-only RoBERTa by one to three points on every test set, significant everywhere with three seeds, and by two to three and a half points over our milestone-two model. A version that uses no product statistics at all, so nothing from after the review was posted, keeps most of the gain. Notice the lilac bars, though: a logistic regression on the metadata alone, with no text, is already close.
+Here is the main result. The red bars are late fusion. Averaged over the four shifted test sets it is two point three points above the same text-only RoBERTa, and three points above our milestone-two model, which removes about a tenth of the errors. On each of the five test sets the gain is between one and three points. It has the best pooled shifted accuracy of every system we built. Notice the lilac bars, though: a logistic regression on the metadata alone is already close, and we come back to that.
 
-## Slide 9 — On new categories, the text adds almost nothing  (~26 s)
+## Slide 9 — Is the gain real? Five checks  (~50 s)
 
-The controls change how we read this. Within Electronics, the text adds one to two points over the metadata. On the three new categories it adds nothing we can measure, and a bag-of-words model with the same features is statistically tied with RoBERTa. So what transfers to a new category is information about how visible the review is, not what RoBERTa learned about Electronics text.
+We checked that this gain is real in five ways. First, we ran a paired bootstrap for one hundred and fifty comparisons and corrected for all of them with Holm; the late-fusion gains stay significant on every test set. Second, it holds for each of our three seeds on each test set, fifteen out of fifteen, never below one point. Third, it is not recalibration: refitting the RoBERTa logit alone gains exactly nothing. Fourth, it does not depend on product statistics from the 2023 snapshot: with only what is known when a review is posted, the gain is still one point eight. Fifth, with the same review features, late fusion beats early fusion by a point, for every seed, so the fusion method itself matters.
 
-## Slide 10 — Error analysis: most errors are label–content mismatches  (~37 s)
+## Slide 10 — On new categories, the metadata does most of the work  (~33 s)
 
-We read one hundred random errors of the best model. More than half are cases where the votes contradict the content: detailed, careful reviews with no votes, and one-line reviews like 'nice smell, on my second set' with four. No text model can fix these, and the milestone-two RoBERTa gets almost all of them wrong too. The errors we could fix are short reviews with a concrete warning, which the length and popularity features push down. Overall, late fusion fixes about fourteen hundred of the baseline's errors and introduces about seven hundred.
+The controls tell us where the gain comes from. Within Electronics, the text adds one and a half to two points over the metadata alone. On the three new categories it adds about half a point per category, which is not significant on any one of them, and a bag-of-words model with the same features is statistically tied with RoBERTa. So under category shift the metadata does most of the work: what transfers best is information about how visible a review is.
 
-## Slide 11 — Takeaways  (~35 s)
+## Slide 11 — Error analysis: most errors are label–content mismatches  (~39 s)
 
-To sum up. Fine-tuned RoBERTa is strong in distribution but loses three to six points under shift. Concatenating metadata helps a little, and domain-adversarial training fails in a way source validation cannot see. Late fusion with exposure metadata is the best model on every test set. But on new categories the text adds nothing over the metadata, because the label is largely about visibility. The main limitations are the 2023 product snapshot, which our four-feature variant avoids, and the time-window experiment we have not run yet. Thank you.
+We read one hundred random errors of the best model. More than half are cases where the votes contradict the content: detailed, careful reviews with no votes, and one-line reviews like 'nice smell, on my second set' with four. These are hard for any model that only sees the review, and the milestone-two RoBERTa gets almost all of them wrong too. The errors we could fix are short reviews with a concrete warning, which the length and popularity features push down. Overall, late fusion fixes about fourteen hundred of the baseline's errors and introduces about seven hundred.
+
+## Slide 12 — Takeaways  (~38 s)
+
+To sum up. Fine-tuned RoBERTa is strong in distribution but loses three to six points under shift. Concatenating metadata helps a little, and domain-adversarial training fails in a way source validation cannot see. Late fusion with exposure metadata gains two point three points under shift, and that gain survives every check we ran. On new categories, though, most of it comes from the metadata, because the label is largely about visibility. The main limitations are the 2023 product snapshot, which our four-feature variant avoids, and the time-window experiment we have not run yet. Thank you.

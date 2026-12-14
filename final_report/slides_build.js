@@ -80,7 +80,7 @@ function table(slide, rows, opts) {
     fontSize: 22, color: "D6D3CD", isTextBox: true, margin: 0 });
   s.addText("Tianning Feng · Yang Hu · Zhaowen Gu · Qingyang Feng\nCIS 5300 Term Project · Mentor: Yihao Li", {
     x: 0.8, y: 4.85, w: 11.5, h: 1.0, fontSize: 16, color: "BDBAB4", isTextBox: true, margin: 0 });
-  s.addNotes("Hi, we are Tianning, Yang, Zhaowen and Qingyang. Our project asks what happens to a fine-tuned text classifier for review helpfulness when the reviews come from a later year or from a different product category than the ones it was trained on, and what actually transfers. Short answer: not the text knowledge, but information about how visible a review is.");
+  s.addNotes("Hi, we are Tianning, Yang, Zhaowen and Qingyang. Our project asks what happens to a fine-tuned text classifier for review helpfulness when the reviews come from a later year or from a different product category than the ones it was trained on, and what actually transfers. Short answer: adding information about how visible a review is gives a significant gain under every shift, and on new categories that information does most of the work.");
 }
 
 // 2 Task
@@ -125,7 +125,7 @@ function table(slide, rows, opts) {
     "Amazon Reviews 2023; every split exactly 50% positive",
     "Split by product; shifted sets contain only unseen products",
     "Accuracy is the headline metric (chance = 50%); also macro-F1 and ROC-AUC",
-    "3 seeds per RoBERTa model; paired bootstrap 95% CIs (10,000 resamples)",
+    "3 seeds per RoBERTa model; paired bootstrap 95% CIs (10,000 resamples), Holm-corrected over 150 tests",
   ]), body({ x: 7.6, y: 1.5, w: 5.1, h: 3.6, fontSize: 17 }));
   s.addText("Simple baselines: majority class 50.0% · word count ≥ 43 words 76.5% in distribution", body({
     x: 0.6, y: 4.6, w: 6.6, h: 0.8, fontSize: 15, color: C.accent3, italic: true }));
@@ -160,11 +160,11 @@ function table(slide, rows, opts) {
     "DANN: gradient reversal + domain classifier on 20,000 unlabeled reviews from the four shifted domains (λ = 0.3, best on source dev)",
   ]), body({ x: 0.6, y: 1.45, w: 12.1, h: 1.7, fontSize: 18 }));
   card(s, 0.6, 3.35, 5.9, 3.3, "FFFFFF", "D9D4CC");
-  stat(s, 0.9, 3.55, 5.3, "+0.4 to +1.4", "points from metadata over the same text-only model — small but significant on all five test sets", HEX.accent2);
+  stat(s, 0.9, 3.55, 5.3, "+0.8 points", "from metadata on the shifted sets (+0.4 to +1.4 per set) — small; significant after Holm correction on the 3 new categories", HEX.accent2);
   card(s, 6.85, 3.35, 5.9, 3.3, "FFFFFF", "D9D4CC");
   stat(s, 7.15, 3.55, 5.3, "64.9% on Books", "for DANN (−12.7 points), with the best source-dev accuracy of all models (81.2%)", HEX.accent1);
   s.addText("Also −2.0 on Home & Kitchen, −3.7 on Beauty", body({ x: 7.15, y: 5.45, w: 5.3, h: 0.5, fontSize: 14, color: C.accent5 }));
-  s.addNotes("Our first extension gave RoBERTa the review metadata through early fusion and added domain-adversarial training with unlabeled text from the target domains. Metadata helps, but only by half a point to one and a half points. DANN is the surprise: it has the best source dev accuracy of every model we trained, yet on Books it drops to sixty-five percent. So the only selection signal we have, source dev accuracy, picked the worst model.");
+  s.addNotes("Our first extension gave RoBERTa the review metadata through early fusion and added domain-adversarial training with unlabeled text from the target domains. Metadata helps, but only by about eight tenths of a point on the shifted sets. DANN is the surprise: it has the best source dev accuracy of every model we trained, yet on Books it drops to sixty-five percent. So the only selection signal we have, source dev accuracy, picked the worst model.");
 }
 
 // 6 Why DANN failed
@@ -188,8 +188,8 @@ function table(slide, rows, opts) {
   s.addText(bullets([
     "Votes need viewers → add 4 exposure features (Danescu-Niculescu-Mizil et al., 2009):",
     { text: "log #product ratings · product average rating · rating − average · |rating − average|", options: { indentLevel: 1, fontSize: 16 } },
-    "Late fusion: logistic regression on [RoBERTa logit; 8 features], fit on source dev (5-fold CV, ≤ 9 weights)",
-    "Controls: metadata-only LR (no text), TF-IDF + metadata, and a 4-feature variant with no product statistics",
+    "Late fusion: logistic regression on [RoBERTa logit; 8 features], fit on source dev (5-fold CV, ≤ 9 weights + bias)",
+    "Controls: the RoBERTa logit alone (recalibration only), metadata-only LR (no text), TF-IDF + metadata, and a 4-feature variant with no product statistics",
   ]), body({ x: 0.6, y: 1.45, w: 7.4, h: 4.2, fontSize: 18 }));
   card(s, 8.4, 1.5, 4.3, 4.6, "FFFFFF", "D9D4CC");
   s.addText("What the combiner learns", body({ x: 8.7, y: 1.7, w: 3.8, h: 0.5, bold: true, fontSize: 17 }));
@@ -208,37 +208,60 @@ function table(slide, rows, opts) {
 // 8 Main result
 {
   const s = pres.addSlide({ masterName: "CONTENT" });
-  s.addText("Late fusion is best or tied for best on every test set", { placeholder: "title" });
+  s.addText("Late fusion: +2.3 points under shift, significant everywhere", { placeholder: "title" });
   s.addImage({ path: path.join(FIG, "main_results.png"), x: 0.6, y: 1.35, w: 8.3, h: 3.92, altText: "Test accuracy by test set for six systems" });
   s.addText([
-    { text: "+1.1 to +3.3", options: { fontFace: "Cambria", fontSize: 36, bold: true, color: HEX.accent1, breakLine: true } },
-    { text: "points over the same text-only RoBERTa, significant on all 5 sets (3 seeds)", options: { fontSize: 15, breakLine: true } },
+    { text: "+2.3", options: { fontFace: "Cambria", fontSize: 40, bold: true, color: HEX.accent1, breakLine: true } },
+    { text: "points over the same text-only RoBERTa on the 4 shifted sets [95% CI 2.0–2.7]; +1.1 to +3.3 on each of the 5 test sets", options: { fontSize: 15, breakLine: true } },
     { text: " ", options: { fontSize: 10, breakLine: true } },
-    { text: "+1.1 to +2.9", options: { fontFace: "Cambria", fontSize: 28, bold: true, color: HEX.accent2, breakLine: true } },
-    { text: "without any product statistics (no information from after the review was posted)", options: { fontSize: 15 } },
+    { text: "+3.1", options: { fontFace: "Cambria", fontSize: 30, bold: true, color: HEX.accent2, breakLine: true } },
+    { text: "over our published M2 baseline (shifted sets); 9.7% fewer errors", options: { fontSize: 15 } },
   ], body({ x: 9.2, y: 1.5, w: 3.5, h: 4.8 }));
   s.addText("Late fusion: 82.2 / 78.4 / 78.1 / 79.8 / 77.0%  ·  M2 RoBERTa: 80.0 / 75.7 / 75.6 / 76.2 / 73.6%", body({
     x: 0.6, y: 5.55, w: 8.3, h: 0.5, fontSize: 14, color: C.accent5 }));
-  s.addNotes("Here is the main result. The red bars are late fusion. It improves on the same text-only RoBERTa by one to three points on every test set, significant everywhere with three seeds, and by two to three and a half points over our milestone-two model. A version that uses no product statistics at all, so nothing from after the review was posted, keeps most of the gain. Notice the lilac bars, though: a logistic regression on the metadata alone, with no text, is already close.");
+  s.addNotes("Here is the main result. The red bars are late fusion. Averaged over the four shifted test sets it is two point three points above the same text-only RoBERTa, and three points above our milestone-two model, which removes about a tenth of the errors. On each of the five test sets the gain is between one and three points. It has the best pooled shifted accuracy of every system we built. Notice the lilac bars, though: a logistic regression on the metadata alone is already close, and we come back to that.");
+}
+
+// 8b Robustness
+{
+  const s = pres.addSlide({ masterName: "CONTENT" });
+  s.addText("Is the gain real? Five checks", { placeholder: "title" });
+  const items = [
+    ["150 tests", "Paired bootstrap, Holm-corrected over all 150 comparisons: late fusion vs. text-only stays significant on all 5 sets (largest p = 0.0002)", HEX.accent1],
+    ["15 / 15", "seed × test-set pairs where late fusion beats the same RoBERTa run (smallest gain +1.0)", HEX.accent1],
+    ["+0.00", "from recalibrating the RoBERTa logit alone: the gain is not a threshold shift", HEX.accent2],
+    ["+1.8", "on shifted sets with no product statistics at all (only what is known when the review is posted)", HEX.accent2],
+    ["+1.05", "late vs. early fusion with the same review features: fusion method matters on its own (15 / 15 seeds)", HEX.accent2],
+  ];
+  items.forEach(([big, small, color], i) => {
+    const x = 0.6 + (i % 3) * 4.1, y = i < 3 ? 1.5 : 4.15;
+    card(s, x, y, 3.85, 2.45, "FFFFFF", "D9D4CC");
+    s.addText(big, { x: x + 0.25, y: y + 0.2, w: 3.4, h: 0.75, fontFace: "Cambria", fontSize: 34, bold: true, color, isTextBox: true, margin: 0 });
+    s.addText(small, { x: x + 0.25, y: y + 1.0, w: 3.4, h: 1.35, fontSize: 14, color: C.text1, isTextBox: true, margin: 0, valign: "top" });
+  });
+  card(s, 8.8, 4.15, 3.85, 2.45, "EFEBE4", "EFEBE4");
+  s.addText("Also: higher ROC-AUC than text-only RoBERTa on every set (+0.01 to +0.03), so it ranks reviews better, not just thresholds them better.",
+    { x: 9.05, y: 4.4, w: 3.4, h: 2.0, fontSize: 14, italic: true, color: C.text1, isTextBox: true, margin: 0, valign: "top" });
+  s.addNotes("We checked that this gain is real in five ways. First, we ran a paired bootstrap for one hundred and fifty comparisons and corrected for all of them with Holm; the late-fusion gains stay significant on every test set. Second, it holds for each of our three seeds on each test set, fifteen out of fifteen, never below one point. Third, it is not recalibration: refitting the RoBERTa logit alone gains exactly nothing. Fourth, it does not depend on product statistics from the 2023 snapshot: with only what is known when a review is posted, the gain is still one point eight. Fifth, with the same review features, late fusion beats early fusion by a point, for every seed, so the fusion method itself matters.");
 }
 
 // 9 How much does text add
 {
   const s = pres.addSlide({ masterName: "CONTENT" });
-  s.addText("On new categories, the text adds almost nothing", { placeholder: "title" });
+  s.addText("On new categories, the metadata does most of the work", { placeholder: "title" });
   table(s, [
-    ["Late fusion − metadata-only LR (points)", "Elec 15–18", "Elec 2021", "Books", "Home & K.", "Beauty"],
-    ["Review-level features (4)", { text: "+1.90*", options: { bold: true, color: HEX.accent2 } }, { text: "+1.49*", options: { bold: true, color: HEX.accent2 } }, "+0.54", "+0.35", "+0.57"],
-    ["With exposure features (8)", { text: "+1.30*", options: { bold: true, color: HEX.accent2 } }, "+0.53", "+0.18", "+0.56", "−0.19"],
-  ], { x: 0.6, y: 1.5, w: 12.1, colW: [4.1, 1.6, 1.6, 1.6, 1.6, 1.6] });
-  s.addText("* 95% CI excludes 0", body({ x: 0.6, y: 2.85, w: 4, h: 0.3, fontSize: 12, color: C.accent5 }));
+    ["Late − meta-only LR", "Elec 15–18", "Elec 2021", "Books", "Home & K.", "Beauty", "Shifted"],
+    ["Review-level features (4)", { text: "+1.90†", options: { bold: true, color: HEX.accent2 } }, { text: "+1.49†", options: { bold: true, color: HEX.accent2 } }, "+0.54", "+0.35", "+0.57", { text: "+0.74†", options: { bold: true, color: HEX.accent2 } }],
+    ["With exposure features (8)", { text: "+1.30*", options: { bold: true, color: HEX.accent2 } }, "+0.53", "+0.18", "+0.56", "−0.19", "+0.27"],
+  ], { x: 0.6, y: 1.5, w: 12.1, colW: [3.7, 1.4, 1.4, 1.4, 1.4, 1.4, 1.4] });
+  s.addText("† significant after Holm correction (150 tests)   * 95% CI excludes 0, uncorrected", body({ x: 0.6, y: 3.0, w: 8, h: 0.3, fontSize: 12, color: C.accent5 }));
   s.addText(bullets([
-    "Within Electronics, RoBERTa's reading of the text helps (+1.3 to +1.9 points)",
-    "On Books, Home & Kitchen and Beauty, fusing RoBERTa adds nothing measurable over the metadata",
-    "TF-IDF + exposure features is statistically tied with late fusion on 4 of 5 sets",
-    { text: "What transfers across categories is how visible a review is — not RoBERTa's knowledge of Electronics text", options: { bold: true } },
-  ]), body({ x: 0.6, y: 3.4, w: 12.1, h: 3.2, fontSize: 18 }));
-  s.addNotes("The controls change how we read this. Within Electronics, the text adds one to two points over the metadata. On the three new categories it adds nothing we can measure, and a bag-of-words model with the same features is statistically tied with RoBERTa. So what transfers to a new category is information about how visible the review is, not what RoBERTa learned about Electronics text.");
+    "Within Electronics, text and metadata are complementary (+1.5 to +1.9 points from the text)",
+    "On Books, Home & Kitchen and Beauty, the text adds only +0.4 to +0.6 per set (+0.5 averaged; n.s. on each set)",
+    "TF-IDF + the same exposure features is statistically tied with late fusion",
+    { text: "What transfers best across categories is how visible a review is", options: { bold: true } },
+  ]), body({ x: 0.6, y: 3.55, w: 12.1, h: 3.0, fontSize: 18 }));
+  s.addNotes("The controls tell us where the gain comes from. Within Electronics, the text adds one and a half to two points over the metadata alone. On the three new categories it adds about half a point per category, which is not significant on any one of them, and a bag-of-words model with the same features is statistically tied with RoBERTa. So under category shift the metadata does most of the work: what transfers best is information about how visible a review is.");
 }
 
 // 10 Error analysis
@@ -249,11 +272,11 @@ function table(slide, rows, opts) {
   s.addText("100 random errors of late fusion, 20 per test set, read and labeled by hand", body({ x: 0.6, y: 6.15, w: 6.8, h: 0.4, fontSize: 13, color: C.accent5 }));
   s.addText(bullets([
     { text: "54% (red): votes contradict the content — a 308-word review with 0 votes; “Nice smell, texture… on my second set” with 4", options: {} },
-    "No text model can fix these; M2 RoBERTa makes 48 of the 54 too",
+    "Hard for any model that sees only the review: unobserved exposure decides the label; M2 RoBERTa makes 48 of the 54 too",
     "Fixable: short reviews with a concrete warning (“not oven safe”, “drawstrings, not zippers”) scored down by the length and popularity features",
-    "Vs. M2 RoBERTa: 1,434 errors fixed, 739 new",
+    "Vs. M2 RoBERTa: 1,434 errors fixed, 739 new (net +695 of 23,000)",
   ]), body({ x: 7.7, y: 1.5, w: 5.0, h: 5.0, fontSize: 16 }));
-  s.addNotes("We read one hundred random errors of the best model. More than half are cases where the votes contradict the content: detailed, careful reviews with no votes, and one-line reviews like 'nice smell, on my second set' with four. No text model can fix these, and the milestone-two RoBERTa gets almost all of them wrong too. The errors we could fix are short reviews with a concrete warning, which the length and popularity features push down. Overall, late fusion fixes about fourteen hundred of the baseline's errors and introduces about seven hundred.");
+  s.addNotes("We read one hundred random errors of the best model. More than half are cases where the votes contradict the content: detailed, careful reviews with no votes, and one-line reviews like 'nice smell, on my second set' with four. These are hard for any model that only sees the review, and the milestone-two RoBERTa gets almost all of them wrong too. The errors we could fix are short reviews with a concrete warning, which the length and popularity features push down. Overall, late fusion fixes about fourteen hundred of the baseline's errors and introduces about seven hundred.");
 }
 
 // 11 Conclusion
@@ -263,12 +286,12 @@ function table(slide, rows, opts) {
   s.addText(bullets([
     "Fine-tuned RoBERTa: 80% in distribution, −3 to −6 points under time and category shift",
     "Early fusion of metadata: small gain; DANN: collapses on Books while looking best on source dev",
-    "Late fusion of RoBERTa with exposure metadata: +1.1 to +3.3 points on every test set",
-    "But on new categories the text adds nothing over metadata — the label is about visibility",
+    "Late fusion of RoBERTa with exposure metadata: +2.3 points under shift (+1.1 to +3.3 per set), Holm-significant, every seed",
+    "Not recalibration, not post-hoc product data; but on new categories the metadata carries most of the gain",
     "Limitations: 2023 product snapshot (the 4-feature variant avoids it); one dev set for checkpoint and combiner; no time-window experiment yet",
   ]), body({ x: 0.6, y: 1.5, w: 12.1, h: 4.6, fontSize: 20, color: C.background1 }));
   s.addText("Thank you — questions?", body({ x: 0.6, y: 6.2, w: 12.1, h: 0.6, fontSize: 22, bold: true, color: "E8B04B" }));
-  s.addNotes("To sum up. Fine-tuned RoBERTa is strong in distribution but loses three to six points under shift. Concatenating metadata helps a little, and domain-adversarial training fails in a way source validation cannot see. Late fusion with exposure metadata is the best model on every test set. But on new categories the text adds nothing over the metadata, because the label is largely about visibility. The main limitations are the 2023 product snapshot, which our four-feature variant avoids, and the time-window experiment we have not run yet. Thank you.");
+  s.addNotes("To sum up. Fine-tuned RoBERTa is strong in distribution but loses three to six points under shift. Concatenating metadata helps a little, and domain-adversarial training fails in a way source validation cannot see. Late fusion with exposure metadata gains two point three points under shift, and that gain survives every check we ran. On new categories, though, most of it comes from the metadata, because the label is largely about visibility. The main limitations are the 2023 product snapshot, which our four-feature variant avoids, and the time-window experiment we have not run yet. Thank you.");
 }
 
 pres.writeFile({ fileName: OUT }).then(async () => { await applyTheme(OUT, THEME); console.log("wrote", OUT); });
