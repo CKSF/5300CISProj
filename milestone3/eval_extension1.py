@@ -22,13 +22,13 @@ from scipy.optimize import minimize
 from scipy.special import expit, logit
 from sklearn.metrics import accuracy_score, f1_score, log_loss, roc_auc_score
 
-# 6. 路径全部通过 __file__ 相对定位，彻底消除工作目录依赖
+# 路径全部通过 __file__ 相对定位，彻底消除工作目录依赖
 M3_DIR = Path(__file__).resolve().parent
 REPO_ROOT = M3_DIR.parent
 M2_DIR = REPO_ROOT / "milestone2"
 DATA_DIR = REPO_ROOT / "data"
 M2_PRED_DIR = M2_DIR / "predictions"
-M3_PRED_DIR = M3_DIR / "extension1_predictions"
+M3_PRED_DIR = M3_DIR / "CIS5300_M3_Extension1_Expanded" / "predictions"
 SCORE_SCRIPT = M2_DIR / "score.py"
 REPORT_OUT_DIR = M3_DIR / "eval_outputs"
 
@@ -45,7 +45,7 @@ SYSTEMS = [
     ("word_count", "Word-Count Baseline", M2_PRED_DIR, ["word_count"]),
     ("tfidf_meta", "TF-IDF + Metadata", M2_PRED_DIR, ["tf-idf", "strong"]),
     ("m2_roberta", "M2 RoBERTa (Text-only)", M2_PRED_DIR, ["roberta"]),
-    ("m3_text_only", "M3 Text-only RoBERTa", M3_PRED_DIR, ["roberta_text", "roberta_only"]),
+    ("m3_text_only", "M3 Text-only RoBERTa", M3_PRED_DIR, ["roberta_text_head_tail", "roberta_text", "roberta_only"]),
     ("m3_meta", "M3 +Meta RoBERTa", M3_PRED_DIR, ["roberta_metadata"]),
     ("m3_dann", "M3 +Meta+DANN (Ext 1)", M3_PRED_DIR, ["roberta_metadata_dann"]),
 ]
@@ -80,7 +80,6 @@ def find_prediction_files(pred_dir: Path, prefixes: List[str], split: str) -> Li
         return []
     found = []
     for prefix in prefixes:
-        # 优先匹配多 seed 文件
         seed_files = sorted(pred_dir.glob(f"{prefix}.seed*.{split}.jsonl"))
         if seed_files:
             found.extend(seed_files)
@@ -93,7 +92,7 @@ def find_prediction_files(pred_dir: Path, prefixes: List[str], split: str) -> Li
 
 
 def call_official_scorer(pred_path: Path, gold_path: Path) -> Dict[str, float]:
-    """6. 使用 sys.executable 调用官方 score.py"""
+    """使用 sys.executable 调用官方 score.py"""
     cmd = [sys.executable, str(SCORE_SCRIPT), "--predictions", str(pred_path), "--gold", str(gold_path)]
     out = subprocess.check_output(cmd, text=True)
     metrics = {}
@@ -129,7 +128,6 @@ def paired_bootstrap_ci(
     correct_b = (preds_b == y_true).astype(np.float64)
     obs_diff = float(np.mean(correct_a) - np.mean(correct_b))
 
-    # 向量化分批 bootstrap 避免内存溢出
     diffs = np.empty(n_boot, dtype=np.float64)
     batch_size = 1000
     diff_vec = correct_a - correct_b
@@ -175,9 +173,8 @@ def approximate_subword_len(review: dict) -> int:
 
 
 def run_slice_analysis(gold_records: List[dict], y_true: np.ndarray, sys_preds: Dict[str, np.ndarray]) -> str:
-    """4. 按长度区间（含 >256 tokens）、评分、是否验证购买做切片准确率分析"""
+    """按长度区间（含 >256 tokens）、评分、是否验证购买做切片准确率分析"""
     lines = ["## 4. Slice-Level Accuracy Analysis\n"]
-    # 合并所有测试集做整体切片统计，同时单独展示 >256 tokens 切片
     subword_lens = np.array([approximate_subword_len(r) for r in gold_records])
     ratings = np.array([int(round(float(r.get("rating", 0)))) for r in gold_records])
     verified = np.array([1 if r.get("verified_purchase") in (True, 1, "True", "true") else 0 for r in gold_records])
@@ -221,12 +218,11 @@ def export_error_samples(
     m3_scores: Optional[np.ndarray],
     out_dir: Path,
 ):
-    """5. 导出每个测试集最自信的错误样本，以及 M2<->M3 翻转样本供人工归类"""
+    """导出每个测试集最自信的错误样本，以及 M2<->M3 翻转样本供人工归类"""
     if m3_preds is None or m3_scores is None:
         return
 
     out_dir.mkdir(parents=True, exist_ok=True)
-    # 置信度 = |score - 0.5|
     wrong_mask = m3_preds != y_true
     wrong_indices = np.where(wrong_mask)[0]
     conf = np.abs(m3_scores[wrong_indices] - 0.5)
@@ -262,7 +258,6 @@ def export_error_samples(
     if m2_preds is not None:
         fixed_idx = np.where((m2_preds != y_true) & (m3_preds == y_true))[0]
         regressed_idx = np.where((m2_preds == y_true) & (m3_preds != y_true))[0]
-        # 按 M3 置信度排序取前 20 个典型翻转样本
         fixed_sorted = fixed_idx[np.argsort(-np.abs(m3_scores[fixed_idx] - 0.5))[:20]]
         reg_sorted = regressed_idx[np.argsort(-np.abs(m3_scores[regressed_idx] - 0.5))[:20]]
 
@@ -280,11 +275,11 @@ def main():
     REPORT_OUT_DIR.mkdir(parents=True, exist_ok=True)
     commit_hash = get_git_commit_hash()
     print(f"Running Milestone 3 Evaluation | Git Commit: {commit_hash}")
+    print(f"M3 Prediction Dir: {M3_PRED_DIR}")
 
-    # 存储结构和结果
-    # metrics_store[sys_key][split_key] = list of dicts (per seed)
     metrics_store = {s[0]: {sp[0]: [] for sp in SPLITS} for s in SYSTEMS}
-    # seed-0 / ensemble preds & scores 用于配对 bootstrap、正类比例、切片分析
+    all_seed_preds = {s[0]: {} for s in SYSTEMS}
+    all_seed_scores = {s[0]: {} for s in SYSTEMS}
     rep_preds = {s[0]: {} for s in SYSTEMS}
     rep_scores = {s[0]: {} for s in SYSTEMS}
     gold_by_split = {}
@@ -309,7 +304,9 @@ def main():
                 seed_preds_list.append(p)
                 seed_scores_list.append(sc)
 
-            # 若有多个 seed，取平均概率作为代表预测用于配对检验与切片分析；单 seed 则直接取 seed 0
+            all_seed_preds[sys_key][split_key] = seed_preds_list
+            all_seed_scores[sys_key][split_key] = seed_scores_list
+
             avg_scores = np.mean(seed_scores_list, axis=0)
             avg_preds = (avg_scores >= 0.5).astype(np.int64) if len(files) > 1 else seed_preds_list[0]
             rep_scores[sys_key][split_key] = avg_scores
@@ -320,7 +317,6 @@ def main():
         "## 1. Main Results Table (Accuracy / Macro-F1 / ROC-AUC)\n",
     ]
 
-    # 生成主结果表 (行=系统, 列=5个测试集)
     header = "| System | " + " | ".join(sp[0] for sp in SPLITS) + " |"
     sep = "| :--- | " + " | ".join(":---:" for _ in SPLITS) + " |"
     md_lines.extend([header, sep])
@@ -377,7 +373,7 @@ def main():
         if has_pair:
             md_lines.append(f"| {comp_label} | " + " | ".join(cells) + " |")
 
-    # 3. 正类预测比例 & Temperature Scaling
+    # 3. 正类预测比例 & Temperature Scaling（支持多 seed 逐个拟合 T 后汇总）
     md_lines.append("\n## 3. Positive Prediction Rate (%) & Temperature Scaling Calibration\n")
     md_lines.append("| System | " + " | ".join(sp[0] for sp in SPLITS) + " |")
     md_lines.append("| :--- | " + " | ".join(":---:" for _ in SPLITS) + " |")
@@ -388,30 +384,41 @@ def main():
     for sys_key, sys_name, pred_dir, prefixes in SYSTEMS:
         if not rep_preds[sys_key]:
             continue
-        # 检查是否有 dev 预测文件做 temperature scaling
         dev_files = find_prediction_files(pred_dir, prefixes, "dev")
-        T_opt = None
+        T_list = []
         if dev_files and y_dev is not None:
-            _, dev_sc = load_preds_and_scores(dev_files[0])
-            T_opt = fit_temperature(dev_sc, y_dev)
+            for df in dev_files:
+                _, dev_sc = load_preds_and_scores(df)
+                T_list.append(fit_temperature(dev_sc, y_dev))
 
         cells = []
         for split_key, _ in SPLITS:
             if split_key not in rep_preds[sys_key]:
                 cells.append("N/A")
                 continue
-            pos_rate = float(np.mean(rep_preds[sys_key][split_key])) * 100.0
-            if T_opt is not None:
-                cal_p, cal_s = apply_temperature(rep_scores[sys_key][split_key], T_opt)
-                cal_acc = accuracy_score(gold_by_split[split_key], cal_p)
-                cal_auc = roc_auc_score(gold_by_split[split_key], cal_s)
-                cal_pos = float(np.mean(cal_p)) * 100.0
-                cells.append(f"Pos: {pos_rate:.1f}% → {cal_pos:.1f}% (T={T_opt:.2f}, CalAcc={cal_acc:.4f}, AUC={cal_auc:.4f})")
+
+            raw_p_list = all_seed_preds[sys_key][split_key]
+            raw_s_list = all_seed_scores[sys_key][split_key]
+            raw_pos_rates = [float(np.mean(p)) * 100.0 for p in raw_p_list]
+            pos_str = f"{np.mean(raw_pos_rates):.1f}%" if len(raw_pos_rates) == 1 else f"{np.mean(raw_pos_rates):.1f}%±{np.std(raw_pos_rates, ddof=1):.1f}%"
+
+            if T_list and len(T_list) == len(raw_s_list):
+                cal_accs, cal_aucs, cal_pos_rates = [], [], []
+                for sc, T_val in zip(raw_s_list, T_list):
+                    cp, cs = apply_temperature(sc, T_val)
+                    cal_accs.append(accuracy_score(gold_by_split[split_key], cp))
+                    cal_aucs.append(roc_auc_score(gold_by_split[split_key], cs))
+                    cal_pos_rates.append(float(np.mean(cp)) * 100.0)
+                T_mean = float(np.mean(T_list))
+                cal_pos_str = f"{np.mean(cal_pos_rates):.1f}%"
+                cal_acc_str = f"{np.mean(cal_accs):.4f}" if len(cal_accs) == 1 else f"{np.mean(cal_accs):.4f}±{np.std(cal_accs, ddof=1):.4f}"
+                cal_auc_str = f"{np.mean(cal_aucs):.4f}"
+                cells.append(f"Pos: {pos_str} → {cal_pos_str} (T={T_mean:.2f}, CalAcc={cal_acc_str}, AUC={cal_auc_str})")
             else:
-                cells.append(f"Pos: {pos_rate:.1f}% (Dev pred missing for TS)")
+                cells.append(f"Pos: {pos_str} (Dev pred missing for TS)")
         md_lines.append(f"| **{sys_name}** | " + " | ".join(cells) + " |")
 
-    # 4. 切片分析（聚合所有测试集 + 单独看 2021 Electronics 和 Category Shift）
+    # 4. 切片分析
     all_records = []
     all_y = []
     all_sys_preds = {s[0]: [] for s in SYSTEMS if rep_preds[s[0]]}
@@ -438,7 +445,7 @@ def main():
             out_dir=REPORT_OUT_DIR / "error_samples",
         )
 
-    # 7. 生成 LaTeX 主结果表与显著性对比表
+    # 7. 生成 LaTeX 主结果表
     latex_lines = [
         "% ================= LATEX TABLE 1: MAIN RESULTS =================",
         r"\begin{table*}[t]",
@@ -475,7 +482,7 @@ def main():
     latex_lines.extend([
         r"\bottomrule",
         r"\end{tabular}}",
-        rf"\caption{{Main evaluation results (Accuracy / Macro-F1 / ROC-AUC) across all five test splits (commit \texttt{{{commit_hash}}}).}}",
+        rf"\caption{{Main evaluation results (Accuracy / Macro-F1 / ROC-AUC) across all five test splits (commit \texttt{{{commit_hash}}}). Multi-seed runs report mean $\pm$ SD over seeds 42--44.}}",
         r"\label{tab:m3_main_results}",
         r"\end{table*}",
     ])

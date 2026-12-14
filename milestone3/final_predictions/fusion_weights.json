@@ -1,0 +1,102 @@
+{
+  "meta_lr": {
+    "intercept": 0.05120291841534035,
+    "weights": {
+      "rating": 0.0434,
+      "verified": 0.1405,
+      "log_word_count": 1.7701,
+      "images": 0.7184,
+      "log_rating_number": -0.5986,
+      "average_rating": 0.1794,
+      "rating_minus_average": -0.0076,
+      "abs_rating_minus_average": 0.5858
+    }
+  },
+  "late_text.seed42": {
+    "C": 2.782559402207126,
+    "intercept": 0.009741674321230038,
+    "weights": {
+      "roberta_logit": 0.5951,
+      "rating": 0.1425,
+      "verified": 0.059,
+      "log_word_count": 0.5355,
+      "images": 0.6854,
+      "log_rating_number": -0.4881,
+      "average_rating": 0.2818,
+      "rating_minus_average": 0.0639,
+      "abs_rating_minus_average": 0.504
+    }
+  },
+  "late_text.seed43": {
+    "C": 0.005994842503189409,
+    "intercept": 0.021587596719381437,
+    "weights": {
+      "roberta_logit": 0.5963,
+      "rating": 0.0151,
+      "verified": 0.023,
+      "log_word_count": 0.3254,
+      "images": 0.3668,
+      "log_rating_number": -0.2517,
+      "average_rating": 0.1058,
+      "rating_minus_average": -0.0153,
+      "abs_rating_minus_average": 0.1945
+    }
+  },
+  "late_text.seed44": {
+    "C": 0.3593813663804626,
+    "intercept": 0.05273192273992503,
+    "weights": {
+      "roberta_logit": 0.6046,
+      "rating": 0.1342,
+      "verified": 0.0621,
+      "log_word_count": 0.5502,
+      "images": 0.6581,
+      "log_rating_number": -0.4919,
+      "average_rating": 0.2755,
+      "rating_minus_average": 0.0572,
+      "abs_rating_minus_average": 0.4836
+    }
+  },
+  "meta_lr_clean": {
+    "intercept": 0.06823666540718479,
+    "weights": {
+      "rating": -0.4153,
+      "verified": 0.1041,
+      "log_word_count": 1.684,
+      "images": 0.7088
+    }
+  },
+  "late_text_clean.seed42": {
+    "C": 2.782559402207126,
+    "intercept": 0.03420280593428533,
+    "weights": {
+      "roberta_logit": 0.6547,
+      "rating": -0.1343,
+      "verified": 0.0476,
+      "log_word_count": 0.3514,
+      "images": 0.6689
+    }
+  },
+  "late_text_clean.seed43": {
+    "C": 0.046415888336127774,
+    "intercept": 0.07347106157148031,
+    "weights": {
+      "roberta_logit": 0.6484,
+      "rating": -0.1112,
+      "verified": 0.044,
+      "log_word_count": 0.3926,
+      "images": 0.5854
+    }
+  },
+  "late_text_clean.seed44": {
+    "C": 0.046415888336127774,
+    "intercept": 0.07217541272132884,
+    "weights": {
+      "roberta_logit": 0.6635,
+      "rating": -0.1265,
+      "verified": 0.0464,
+      "log_word_count": 0.35,
+      "images": 0.5769
+    }
+  }
+}

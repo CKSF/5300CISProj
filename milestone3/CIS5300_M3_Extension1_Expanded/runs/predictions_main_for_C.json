@@ -1,0 +1,1076 @@
+{
+  "roberta_text": {
+    "source_dev": {
+      "accuracy": {
+        "mean": 0.8,
+        "sd": 0.00392994204085056
+      },
+      "macro_f1": {
+        "mean": 0.7999813966912395,
+        "sd": 0.0039514643772120325
+      },
+      "roc_auc": {
+        "mean": 0.8733399259259259,
+        "sd": 0.0007455690786431423
+      }
+    },
+    "tests": {
+      "electronics_2015_2018": {
+        "accuracy": {
+          "mean": 0.8016666666666666,
+          "sd": 0.001855921454276699
+        },
+        "macro_f1": {
+          "mean": 0.8015946938862457,
+          "sd": 0.0018554706297412296
+        },
+        "roc_auc": {
+          "mean": 0.8734534814814815,
+          "sd": 0.000832367123814116
+        },
+        "up_to_256": {
+          "n": 2669,
+          "accuracy": {
+            "mean": 0.7823154739602848,
+            "sd": 0.002086086310539522
+          }
+        },
+        "over_256": {
+          "n": 331,
+          "accuracy": {
+            "mean": 0.9577039274924471,
+            "sd": 0.0
+          }
+        }
+      },
+      "shift_electronics_2021": {
+        "accuracy": {
+          "mean": 0.7578666666666667,
+          "sd": 0.0027300793639258077
+        },
+        "macro_f1": {
+          "mean": 0.7577980964434486,
+          "sd": 0.0027204069244590938
+        },
+        "roc_auc": {
+          "mean": 0.83177992,
+          "sd": 0.0003535356230990337
+        },
+        "up_to_256": {
+          "n": 4597,
+          "accuracy": {
+            "mean": 0.7403379015299834,
+            "sd": 0.002969414143926234
+          }
+        },
+        "over_256": {
+          "n": 403,
+          "accuracy": {
+            "mean": 0.9578163771712159,
+            "sd": 0.0
+          }
+        }
+      },
+      "shift_books_2015_2018": {
+        "accuracy": {
+          "mean": 0.7697333333333334,
+          "sd": 0.0030022213997860587
+        },
+        "macro_f1": {
+          "mean": 0.7695408824001612,
+          "sd": 0.0031135374983581243
+        },
+        "roc_auc": {
+          "mean": 0.8369843466666667,
+          "sd": 0.0017536497444282323
+        },
+        "up_to_256": {
+          "n": 4300,
+          "accuracy": {
+            "mean": 0.7550387596899225,
+            "sd": 0.0034909551160303125
+          }
+        },
+        "over_256": {
+          "n": 700,
+          "accuracy": {
+            "mean": 0.86,
+            "sd": 0.0
+          }
+        }
+      },
+      "shift_home_kitchen_2015_2018": {
+        "accuracy": {
+          "mean": 0.7656,
+          "sd": 0.003666060555964656
+        },
+        "macro_f1": {
+          "mean": 0.7645957475463215,
+          "sd": 0.003908779161842083
+        },
+        "roc_auc": {
+          "mean": 0.8422442400000001,
+          "sd": 0.0030701033467947125
+        },
+        "up_to_256": {
+          "n": 4755,
+          "accuracy": {
+            "mean": 0.7564668769716089,
+            "sd": 0.0038549532659986206
+          }
+        },
+        "over_256": {
+          "n": 245,
+          "accuracy": {
+            "mean": 0.9428571428571428,
+            "sd": 0.0
+          }
+        }
+      },
+      "shift_beauty_2015_2018": {
+        "accuracy": {
+          "mean": 0.746,
+          "sd": 0.005106858133921489
+        },
+        "macro_f1": {
+          "mean": 0.7439059607152262,
+          "sd": 0.006335915693720214
+        },
+        "roc_auc": {
+          "mean": 0.8291058666666667,
+          "sd": 0.0009960326109788912
+        },
+        "up_to_256": {
+          "n": 4789,
+          "accuracy": {
+            "mean": 0.7364794320317394,
+            "sd": 0.0053318627416177105
+          }
+        },
+        "over_256": {
+          "n": 211,
+          "accuracy": {
+            "mean": 0.9620853080568721,
+            "sd": 0.0
+          }
+        }
+      }
+    },
+    "seeds": [
+      {
+        "seed": 42,
+        "best": {
+          "epoch": 2.0,
+          "batch": 3000,
+          "source_dev": {
+            "accuracy": 0.801,
+            "macro_f1": 0.8009989165496567,
+            "roc_auc": 0.8741228888888889
+          },
+          "train_helpfulness_loss": 0.4156244166692098,
+          "train_domain_loss": null,
+          "train_domain_accuracy": null,
+          "train_domain_source_accuracy": null,
+          "train_domain_target_accuracy": null,
+          "grl_coefficient": null,
+          "skipped_optimizer_steps": 0
+        },
+        "tests": {
+          "electronics_2015_2018": {
+            "accuracy": 0.8033333333333333,
+            "macro_f1": 0.8033262530784442,
+            "roc_auc": 0.8741373333333333,
+            "up_to_256_n": 2669,
+            "up_to_256_accuracy": 0.7841888347695766,
+            "over_256_n": 331,
+            "over_256_accuracy": 0.9577039274924471
+          },
+          "shift_electronics_2021": {
+            "accuracy": 0.7554,
+            "macro_f1": 0.7553977985801872,
+            "roc_auc": 0.8321176800000001,
+            "up_to_256_n": 4597,
+            "up_to_256_accuracy": 0.7376549923863389,
+            "over_256_n": 403,
+            "over_256_accuracy": 0.9578163771712159
+          },
+          "shift_books_2015_2018": {
+            "accuracy": 0.7668,
+            "macro_f1": 0.7664768413120813,
+            "roc_auc": 0.83499616,
+            "up_to_256_n": 4300,
+            "up_to_256_accuracy": 0.7516279069767442,
+            "over_256_n": 700,
+            "over_256_accuracy": 0.86
+          },
+          "shift_home_kitchen_2015_2018": {
+            "accuracy": 0.7624,
+            "macro_f1": 0.7616200589737527,
+            "roc_auc": 0.8405602400000001,
+            "up_to_256_n": 4755,
+            "up_to_256_accuracy": 0.7531019978969505,
+            "over_256_n": 245,
+            "over_256_accuracy": 0.9428571428571428
+          },
+          "shift_beauty_2015_2018": {
+            "accuracy": 0.7472,
+            "macro_f1": 0.7455552282844673,
+            "roc_auc": 0.8302193600000001,
+            "up_to_256_n": 4789,
+            "up_to_256_accuracy": 0.7377323031948214,
+            "over_256_n": 211,
+            "over_256_accuracy": 0.9620853080568721
+          }
+        }
+      },
+      {
+        "seed": 43,
+        "best": {
+          "epoch": 1.5,
+          "batch": 2250,
+          "source_dev": {
+            "accuracy": 0.8033333333333333,
+            "macro_f1": 0.8033245922040979,
+            "roc_auc": 0.8726384444444445
+          },
+          "train_helpfulness_loss": 0.4312540060679118,
+          "train_domain_loss": null,
+          "train_domain_accuracy": null,
+          "train_domain_source_accuracy": null,
+          "train_domain_target_accuracy": null,
+          "grl_coefficient": null,
+          "skipped_optimizer_steps": 0
+        },
+        "tests": {
+          "electronics_2015_2018": {
+            "accuracy": 0.7996666666666666,
+            "macro_f1": 0.799636189104765,
+            "roc_auc": 0.8736964444444445,
+            "up_to_256_n": 2669,
+            "up_to_256_accuracy": 0.7800674409891345,
+            "over_256_n": 331,
+            "over_256_accuracy": 0.9577039274924471
+          },
+          "shift_electronics_2021": {
+            "accuracy": 0.7608,
+            "macro_f1": 0.7607531076090914,
+            "roc_auc": 0.8318095999999999,
+            "up_to_256_n": 4597,
+            "up_to_256_accuracy": 0.7435283880791821,
+            "over_256_n": 403,
+            "over_256_accuracy": 0.9578163771712159
+          },
+          "shift_books_2015_2018": {
+            "accuracy": 0.7696,
+            "macro_f1": 0.7694441442415072,
+            "roc_auc": 0.83764584,
+            "up_to_256_n": 4300,
+            "up_to_256_accuracy": 0.7548837209302326,
+            "over_256_n": 700,
+            "over_256_accuracy": 0.86
+          },
+          "shift_home_kitchen_2015_2018": {
+            "accuracy": 0.7696,
+            "macro_f1": 0.7690225563909774,
+            "roc_auc": 0.84038464,
+            "up_to_256_n": 4755,
+            "up_to_256_accuracy": 0.7606729758149317,
+            "over_256_n": 245,
+            "over_256_accuracy": 0.9428571428571428
+          },
+          "shift_beauty_2015_2018": {
+            "accuracy": 0.7504,
+            "macro_f1": 0.7492541516520534,
+            "roc_auc": 0.8287984800000001,
+            "up_to_256_n": 4789,
+            "up_to_256_accuracy": 0.7410732929630403,
+            "over_256_n": 211,
+            "over_256_accuracy": 0.9620853080568721
+          }
+        }
+      },
+      {
+        "seed": 44,
+        "best": {
+          "epoch": 2.0,
+          "batch": 3000,
+          "source_dev": {
+            "accuracy": 0.7956666666666666,
+            "macro_f1": 0.7956206813199637,
+            "roc_auc": 0.8732584444444443
+          },
+          "train_helpfulness_loss": 0.42156533495585125,
+          "train_domain_loss": null,
+          "train_domain_accuracy": null,
+          "train_domain_source_accuracy": null,
+          "train_domain_target_accuracy": null,
+          "grl_coefficient": null,
+          "skipped_optimizer_steps": 0
+        },
+        "tests": {
+          "electronics_2015_2018": {
+            "accuracy": 0.802,
+            "macro_f1": 0.801821639475528,
+            "roc_auc": 0.8725266666666667,
+            "up_to_256_n": 2669,
+            "up_to_256_accuracy": 0.7826901461221432,
+            "over_256_n": 331,
+            "over_256_accuracy": 0.9577039274924471
+          },
+          "shift_electronics_2021": {
+            "accuracy": 0.7574,
+            "macro_f1": 0.7572433831410672,
+            "roc_auc": 0.83141248,
+            "up_to_256_n": 4597,
+            "up_to_256_accuracy": 0.739830324124429,
+            "over_256_n": 403,
+            "over_256_accuracy": 0.9578163771712159
+          },
+          "shift_books_2015_2018": {
+            "accuracy": 0.7728,
+            "macro_f1": 0.7727016616468949,
+            "roc_auc": 0.8383110399999999,
+            "up_to_256_n": 4300,
+            "up_to_256_accuracy": 0.7586046511627907,
+            "over_256_n": 700,
+            "over_256_accuracy": 0.86
+          },
+          "shift_home_kitchen_2015_2018": {
+            "accuracy": 0.7648,
+            "macro_f1": 0.7631446272742345,
+            "roc_auc": 0.8457878400000001,
+            "up_to_256_n": 4755,
+            "up_to_256_accuracy": 0.7556256572029443,
+            "over_256_n": 245,
+            "over_256_accuracy": 0.9428571428571428
+          },
+          "shift_beauty_2015_2018": {
+            "accuracy": 0.7404,
+            "macro_f1": 0.7369085022091578,
+            "roc_auc": 0.8282997599999999,
+            "up_to_256_n": 4789,
+            "up_to_256_accuracy": 0.7306326999373565,
+            "over_256_n": 211,
+            "over_256_accuracy": 0.9620853080568721
+          }
+        }
+      }
+    ]
+  },
+  "roberta_metadata": {
+    "source_dev": {
+      "accuracy": {
+        "mean": 0.809,
+        "sd": 0.00233333333333333
+      },
+      "macro_f1": {
+        "mean": 0.8089858479420595,
+        "sd": 0.00233996840089209
+      },
+      "roc_auc": {
+        "mean": 0.8815577037037037,
+        "sd": 0.0006927531879565026
+      }
+    },
+    "tests": {
+      "electronics_2015_2018": {
+        "accuracy": {
+          "mean": 0.8062222222222222,
+          "sd": 0.0021430335024428732
+        },
+        "macro_f1": {
+          "mean": 0.806159324180731,
+          "sd": 0.0022047087148337834
+        },
+        "roc_auc": {
+          "mean": 0.8841356296296297,
+          "sd": 0.0005953335545324715
+        },
+        "up_to_256": {
+          "n": 2669,
+          "accuracy": {
+            "mean": 0.7874359935056825,
+            "sd": 0.00240880498588563
+          }
+        },
+        "over_256": {
+          "n": 331,
+          "accuracy": {
+            "mean": 0.9577039274924471,
+            "sd": 0.0
+          }
+        }
+      },
+      "shift_electronics_2021": {
+        "accuracy": {
+          "mean": 0.7620666666666667,
+          "sd": 0.0033246553706110797
+        },
+        "macro_f1": {
+          "mean": 0.7620049709752555,
+          "sd": 0.003238120273369498
+        },
+        "roc_auc": {
+          "mean": 0.8375489866666668,
+          "sd": 0.0014208219825626457
+        },
+        "up_to_256": {
+          "n": 4597,
+          "accuracy": {
+            "mean": 0.7449060981799724,
+            "sd": 0.0036161141729509406
+          }
+        },
+        "over_256": {
+          "n": 403,
+          "accuracy": {
+            "mean": 0.9578163771712159,
+            "sd": 0.0
+          }
+        }
+      },
+      "shift_books_2015_2018": {
+        "accuracy": {
+          "mean": 0.776,
+          "sd": 0.0006928203230275387
+        },
+        "macro_f1": {
+          "mean": 0.7758952150952417,
+          "sd": 0.0007792064552334617
+        },
+        "roc_auc": {
+          "mean": 0.8417914666666667,
+          "sd": 0.0017997080800322902
+        },
+        "up_to_256": {
+          "n": 4300,
+          "accuracy": {
+            "mean": 0.7623255813953489,
+            "sd": 0.0008056050267762644
+          }
+        },
+        "over_256": {
+          "n": 700,
+          "accuracy": {
+            "mean": 0.86,
+            "sd": 0.0
+          }
+        }
+      },
+      "shift_home_kitchen_2015_2018": {
+        "accuracy": {
+          "mean": 0.7795333333333333,
+          "sd": 0.00213853532431272
+        },
+        "macro_f1": {
+          "mean": 0.7786274315164716,
+          "sd": 0.002488658468779473
+        },
+        "roc_auc": {
+          "mean": 0.8559394933333333,
+          "sd": 0.003782725620783626
+        },
+        "up_to_256": {
+          "n": 4755,
+          "accuracy": {
+            "mean": 0.77111812127585,
+            "sd": 0.002248722738499164
+          }
+        },
+        "over_256": {
+          "n": 245,
+          "accuracy": {
+            "mean": 0.9428571428571428,
+            "sd": 0.0
+          }
+        }
+      },
+      "shift_beauty_2015_2018": {
+        "accuracy": {
+          "mean": 0.7534666666666666,
+          "sd": 0.00488808074128626
+        },
+        "macro_f1": {
+          "mean": 0.7512427411257768,
+          "sd": 0.0062789545722975884
+        },
+        "roc_auc": {
+          "mean": 0.8391802133333334,
+          "sd": 0.00039054958063393944
+        },
+        "up_to_256": {
+          "n": 4789,
+          "accuracy": {
+            "mean": 0.74427507482425,
+            "sd": 0.005103446169645264
+          }
+        },
+        "over_256": {
+          "n": 211,
+          "accuracy": {
+            "mean": 0.9620853080568721,
+            "sd": 0.0
+          }
+        }
+      }
+    },
+    "seeds": [
+      {
+        "seed": 42,
+        "best": {
+          "epoch": 2.0,
+          "batch": 3000,
+          "source_dev": {
+            "accuracy": 0.81,
+            "macro_f1": 0.809999915555518,
+            "roc_auc": 0.8814697777777778
+          },
+          "train_helpfulness_loss": 0.4041058060328166,
+          "train_domain_loss": null,
+          "train_domain_accuracy": null,
+          "train_domain_source_accuracy": null,
+          "train_domain_target_accuracy": null,
+          "grl_coefficient": null,
+          "skipped_optimizer_steps": 0
+        },
+        "tests": {
+          "electronics_2015_2018": {
+            "accuracy": 0.8053333333333333,
+            "macro_f1": 0.8052914493606624,
+            "roc_auc": 0.8841362222222222,
+            "up_to_256_n": 2669,
+            "up_to_256_accuracy": 0.7864368677407269,
+            "over_256_n": 331,
+            "over_256_accuracy": 0.9577039274924471
+          },
+          "shift_electronics_2021": {
+            "accuracy": 0.7616,
+            "macro_f1": 0.7615876407032941,
+            "roc_auc": 0.8388116800000001,
+            "up_to_256_n": 4597,
+            "up_to_256_accuracy": 0.7443985207744181,
+            "over_256_n": 403,
+            "over_256_accuracy": 0.9578163771712159
+          },
+          "shift_books_2015_2018": {
+            "accuracy": 0.7764,
+            "macro_f1": 0.7763964223427575,
+            "roc_auc": 0.8438680000000001,
+            "up_to_256_n": 4300,
+            "up_to_256_accuracy": 0.7627906976744186,
+            "over_256_n": 700,
+            "over_256_accuracy": 0.86
+          },
+          "shift_home_kitchen_2015_2018": {
+            "accuracy": 0.7772,
+            "macro_f1": 0.7760389861039629,
+            "roc_auc": 0.85317488,
+            "up_to_256_n": 4755,
+            "up_to_256_accuracy": 0.768664563617245,
+            "over_256_n": 245,
+            "over_256_accuracy": 0.9428571428571428
+          },
+          "shift_beauty_2015_2018": {
+            "accuracy": 0.7492,
+            "macro_f1": 0.7460827493236568,
+            "roc_auc": 0.83882872,
+            "up_to_256_n": 4789,
+            "up_to_256_accuracy": 0.7398204217999582,
+            "over_256_n": 211,
+            "over_256_accuracy": 0.9620853080568721
+          }
+        }
+      },
+      {
+        "seed": 43,
+        "best": {
+          "epoch": 2.0,
+          "batch": 3000,
+          "source_dev": {
+            "accuracy": 0.8063333333333333,
+            "macro_f1": 0.8063098968308499,
+            "roc_auc": 0.880913111111111
+          },
+          "train_helpfulness_loss": 0.4195215565363566,
+          "train_domain_loss": null,
+          "train_domain_accuracy": null,
+          "train_domain_source_accuracy": null,
+          "train_domain_target_accuracy": null,
+          "grl_coefficient": null,
+          "skipped_optimizer_steps": 0
+        },
+        "tests": {
+          "electronics_2015_2018": {
+            "accuracy": 0.8086666666666666,
+            "macro_f1": 0.8086659013302719,
+            "roc_auc": 0.8835400000000001,
+            "up_to_256_n": 2669,
+            "up_to_256_accuracy": 0.7901835893593107,
+            "over_256_n": 331,
+            "over_256_accuracy": 0.9577039274924471
+          },
+          "shift_electronics_2021": {
+            "accuracy": 0.759,
+            "macro_f1": 0.7589957486850069,
+            "roc_auc": 0.8360104800000001,
+            "up_to_256_n": 4597,
+            "up_to_256_accuracy": 0.7415705895149011,
+            "over_256_n": 403,
+            "over_256_accuracy": 0.9578163771712159
+          },
+          "shift_books_2015_2018": {
+            "accuracy": 0.7752,
+            "macro_f1": 0.7749974977479732,
+            "roc_auc": 0.8406828,
+            "up_to_256_n": 4300,
+            "up_to_256_accuracy": 0.7613953488372093,
+            "over_256_n": 700,
+            "over_256_accuracy": 0.86
+          },
+          "shift_home_kitchen_2015_2018": {
+            "accuracy": 0.7814,
+            "macro_f1": 0.7810025722279765,
+            "roc_auc": 0.8543932,
+            "up_to_256_n": 4755,
+            "up_to_256_accuracy": 0.7730809674027339,
+            "over_256_n": 245,
+            "over_256_accuracy": 0.9428571428571428
+          },
+          "shift_beauty_2015_2018": {
+            "accuracy": 0.7588,
+            "macro_f1": 0.7582336478140232,
+            "roc_auc": 0.83911128,
+            "up_to_256_n": 4789,
+            "up_to_256_accuracy": 0.7498433911046147,
+            "over_256_n": 211,
+            "over_256_accuracy": 0.9620853080568721
+          }
+        }
+      },
+      {
+        "seed": 44,
+        "best": {
+          "epoch": 1.5,
+          "batch": 2250,
+          "source_dev": {
+            "accuracy": 0.8106666666666666,
+            "macro_f1": 0.8106477314398106,
+            "roc_auc": 0.8822902222222222
+          },
+          "train_helpfulness_loss": 0.43129161834716795,
+          "train_domain_loss": null,
+          "train_domain_accuracy": null,
+          "train_domain_source_accuracy": null,
+          "train_domain_target_accuracy": null,
+          "grl_coefficient": null,
+          "skipped_optimizer_steps": 0
+        },
+        "tests": {
+          "electronics_2015_2018": {
+            "accuracy": 0.8046666666666666,
+            "macro_f1": 0.8045206218512586,
+            "roc_auc": 0.8847306666666668,
+            "up_to_256_n": 2669,
+            "up_to_256_accuracy": 0.7856875234170101,
+            "over_256_n": 331,
+            "over_256_accuracy": 0.9577039274924471
+          },
+          "shift_electronics_2021": {
+            "accuracy": 0.7656,
+            "macro_f1": 0.7654315235374656,
+            "roc_auc": 0.8378248,
+            "up_to_256_n": 4597,
+            "up_to_256_accuracy": 0.7487491842505982,
+            "over_256_n": 403,
+            "over_256_accuracy": 0.9578163771712159
+          },
+          "shift_books_2015_2018": {
+            "accuracy": 0.7764,
+            "macro_f1": 0.7762917251949943,
+            "roc_auc": 0.8408236,
+            "up_to_256_n": 4300,
+            "up_to_256_accuracy": 0.7627906976744186,
+            "over_256_n": 700,
+            "over_256_accuracy": 0.86
+          },
+          "shift_home_kitchen_2015_2018": {
+            "accuracy": 0.78,
+            "macro_f1": 0.7788407362174753,
+            "roc_auc": 0.8602503999999999,
+            "up_to_256_n": 4755,
+            "up_to_256_accuracy": 0.771608832807571,
+            "over_256_n": 245,
+            "over_256_accuracy": 0.9428571428571428
+          },
+          "shift_beauty_2015_2018": {
+            "accuracy": 0.7524,
+            "macro_f1": 0.7494118262396504,
+            "roc_auc": 0.83960064,
+            "up_to_256_n": 4789,
+            "up_to_256_accuracy": 0.743161411568177,
+            "over_256_n": 211,
+            "over_256_accuracy": 0.9620853080568721
+          }
+        }
+      }
+    ]
+  },
+  "roberta_metadata_dann": {
+    "source_dev": {
+      "accuracy": {
+        "mean": 0.8116666666666666,
+        "sd": 0.0031797973380564555
+      },
+      "macro_f1": {
+        "mean": 0.8116561162342973,
+        "sd": 0.0031920990986958647
+      },
+      "roc_auc": {
+        "mean": 0.8797817037037037,
+        "sd": 0.0012178068596150051
+      }
+    },
+    "tests": {
+      "electronics_2015_2018": {
+        "accuracy": {
+          "mean": 0.8067777777777778,
+          "sd": 0.0025018511664883815
+        },
+        "macro_f1": {
+          "mean": 0.8066838943907331,
+          "sd": 0.0024718099251441017
+        },
+        "roc_auc": {
+          "mean": 0.8805162222222221,
+          "sd": 0.0012060988432765333
+        },
+        "up_to_256": {
+          "n": 2669,
+          "accuracy": {
+            "mean": 0.7880604471087798,
+            "sd": 0.0028121219555882777
+          }
+        },
+        "over_256": {
+          "n": 331,
+          "accuracy": {
+            "mean": 0.9577039274924471,
+            "sd": 0.0
+          }
+        }
+      },
+      "shift_electronics_2021": {
+        "accuracy": {
+          "mean": 0.7636666666666666,
+          "sd": 0.0009451631252505429
+        },
+        "macro_f1": {
+          "mean": 0.7636400338623751,
+          "sd": 0.0009181105541801735
+        },
+        "roc_auc": {
+          "mean": 0.8334906400000001,
+          "sd": 0.000978469358130354
+        },
+        "up_to_256": {
+          "n": 4597,
+          "accuracy": {
+            "mean": 0.7466463635704444,
+            "sd": 0.0010280216720149234
+          }
+        },
+        "over_256": {
+          "n": 403,
+          "accuracy": {
+            "mean": 0.9578163771712159,
+            "sd": 0.0
+          }
+        }
+      },
+      "shift_books_2015_2018": {
+        "accuracy": {
+          "mean": 0.6489333333333334,
+          "sd": 0.01975280570788193
+        },
+        "macro_f1": {
+          "mean": 0.6127578288978628,
+          "sd": 0.029026398726056585
+        },
+        "roc_auc": {
+          "mean": 0.8273553333333333,
+          "sd": 0.0063783588275773155
+        },
+        "up_to_256": {
+          "n": 4300,
+          "accuracy": {
+            "mean": 0.6145736434108527,
+            "sd": 0.02296837873009528
+          }
+        },
+        "over_256": {
+          "n": 700,
+          "accuracy": {
+            "mean": 0.86,
+            "sd": 0.0
+          }
+        }
+      },
+      "shift_home_kitchen_2015_2018": {
+        "accuracy": {
+          "mean": 0.7595333333333333,
+          "sd": 0.012343959386409777
+        },
+        "macro_f1": {
+          "mean": 0.7580845343204679,
+          "sd": 0.013625638714426689
+        },
+        "roc_auc": {
+          "mean": 0.8477751733333333,
+          "sd": 0.004225708204849598
+        },
+        "up_to_256": {
+          "n": 4755,
+          "accuracy": {
+            "mean": 0.7500876270592359,
+            "sd": 0.012979978324300511
+          }
+        },
+        "over_256": {
+          "n": 245,
+          "accuracy": {
+            "mean": 0.9428571428571428,
+            "sd": 0.0
+          }
+        }
+      },
+      "shift_beauty_2015_2018": {
+        "accuracy": {
+          "mean": 0.7161333333333333,
+          "sd": 0.02250362933691656
+        },
+        "macro_f1": {
+          "mean": 0.7078746478649135,
+          "sd": 0.027967421490434654
+        },
+        "roc_auc": {
+          "mean": 0.8368915466666667,
+          "sd": 0.004973686892812263
+        },
+        "up_to_256": {
+          "n": 4789,
+          "accuracy": {
+            "mean": 0.705296860861697,
+            "sd": 0.023495123550758588
+          }
+        },
+        "over_256": {
+          "n": 211,
+          "accuracy": {
+            "mean": 0.9620853080568721,
+            "sd": 0.0
+          }
+        }
+      }
+    },
+    "seeds": [
+      {
+        "seed": 42,
+        "best": {
+          "epoch": 2.0,
+          "batch": 3000,
+          "source_dev": {
+            "accuracy": 0.8136666666666666,
+            "macro_f1": 0.8136649896515735,
+            "roc_auc": 0.8808733333333334
+          },
+          "train_helpfulness_loss": 0.4218188533782959,
+          "train_domain_loss": 0.9241563517252604,
+          "train_domain_accuracy": 0.35983333333333334,
+          "train_domain_source_accuracy": 0.6463333333333333,
+          "train_domain_target_accuracy": 0.07333333333333333,
+          "grl_coefficient": 0.3,
+          "skipped_optimizer_steps": 0
+        },
+        "tests": {
+          "electronics_2015_2018": {
+            "accuracy": 0.8093333333333333,
+            "macro_f1": 0.8092294693777724,
+            "roc_auc": 0.8817799999999999,
+            "up_to_256_n": 2669,
+            "up_to_256_accuracy": 0.7909329336830273,
+            "over_256_n": 331,
+            "over_256_accuracy": 0.9577039274924471
+          },
+          "shift_electronics_2021": {
+            "accuracy": 0.764,
+            "macro_f1": 0.7639877651257441,
+            "roc_auc": 0.8339592,
+            "up_to_256_n": 4597,
+            "up_to_256_accuracy": 0.7470089188601262,
+            "over_256_n": 403,
+            "over_256_accuracy": 0.9578163771712159
+          },
+          "shift_books_2015_2018": {
+            "accuracy": 0.6398,
+            "macro_f1": 0.6012306275248289,
+            "roc_auc": 0.8244739999999999,
+            "up_to_256_n": 4300,
+            "up_to_256_accuracy": 0.6039534883720931,
+            "over_256_n": 700,
+            "over_256_accuracy": 0.86
+          },
+          "shift_home_kitchen_2015_2018": {
+            "accuracy": 0.765,
+            "macro_f1": 0.7638888704688717,
+            "roc_auc": 0.84955936,
+            "up_to_256_n": 4755,
+            "up_to_256_accuracy": 0.7558359621451104,
+            "over_256_n": 245,
+            "over_256_accuracy": 0.9428571428571428
+          },
+          "shift_beauty_2015_2018": {
+            "accuracy": 0.7166,
+            "macro_f1": 0.7096605503598385,
+            "roc_auc": 0.8338432000000001,
+            "up_to_256_n": 4789,
+            "up_to_256_accuracy": 0.7057840885362289,
+            "over_256_n": 211,
+            "over_256_accuracy": 0.9620853080568721
+          }
+        }
+      },
+      {
+        "seed": 43,
+        "best": {
+          "epoch": 1.5,
+          "batch": 2250,
+          "source_dev": {
+            "accuracy": 0.808,
+            "macro_f1": 0.8079753354986485,
+            "roc_auc": 0.8784682222222221
+          },
+          "train_helpfulness_loss": 0.4306911293665568,
+          "train_domain_loss": 0.8442799936930339,
+          "train_domain_accuracy": 0.4002916666666667,
+          "train_domain_source_accuracy": 0.62175,
+          "train_domain_target_accuracy": 0.17883333333333334,
+          "grl_coefficient": 0.3,
+          "skipped_optimizer_steps": 0
+        },
+        "tests": {
+          "electronics_2015_2018": {
+            "accuracy": 0.8066666666666666,
+            "macro_f1": 0.8065290873510051,
+            "roc_auc": 0.8793775555555555,
+            "up_to_256_n": 2669,
+            "up_to_256_accuracy": 0.7879355563881604,
+            "over_256_n": 331,
+            "over_256_accuracy": 0.9577039274924471
+          },
+          "shift_electronics_2021": {
+            "accuracy": 0.7644,
+            "macro_f1": 0.7643334854829427,
+            "roc_auc": 0.8341467200000001,
+            "up_to_256_n": 4597,
+            "up_to_256_accuracy": 0.7474439852077441,
+            "over_256_n": 403,
+            "over_256_accuracy": 0.9578163771712159
+          },
+          "shift_books_2015_2018": {
+            "accuracy": 0.6716,
+            "macro_f1": 0.6457771545680078,
+            "roc_auc": 0.822926,
+            "up_to_256_n": 4300,
+            "up_to_256_accuracy": 0.6409302325581395,
+            "over_256_n": 700,
+            "over_256_accuracy": 0.86
+          },
+          "shift_home_kitchen_2015_2018": {
+            "accuracy": 0.7682,
+            "macro_f1": 0.7678468951274889,
+            "roc_auc": 0.84295,
+            "up_to_256_n": 4755,
+            "up_to_256_accuracy": 0.7592008412197687,
+            "over_256_n": 245,
+            "over_256_accuracy": 0.9428571428571428
+          },
+          "shift_beauty_2015_2018": {
+            "accuracy": 0.7384,
+            "macro_f1": 0.7349063197846952,
+            "roc_auc": 0.83420048,
+            "up_to_256_n": 4789,
+            "up_to_256_accuracy": 0.7285445813322197,
+            "over_256_n": 211,
+            "over_256_accuracy": 0.9620853080568721
+          }
+        }
+      },
+      {
+        "seed": 44,
+        "best": {
+          "epoch": 2.0,
+          "batch": 3000,
+          "source_dev": {
+            "accuracy": 0.8133333333333334,
+            "macro_f1": 0.8133280235526699,
+            "roc_auc": 0.8800035555555556
+          },
+          "train_helpfulness_loss": 0.424456096013387,
+          "train_domain_loss": 1.071514155069987,
+          "train_domain_accuracy": 0.22545833333333332,
+          "train_domain_source_accuracy": 0.23166666666666666,
+          "train_domain_target_accuracy": 0.21925,
+          "grl_coefficient": 0.3,
+          "skipped_optimizer_steps": 0
+        },
+        "tests": {
+          "electronics_2015_2018": {
+            "accuracy": 0.8043333333333333,
+            "macro_f1": 0.8042931264434215,
+            "roc_auc": 0.8803911111111111,
+            "up_to_256_n": 2669,
+            "up_to_256_accuracy": 0.7853128512551517,
+            "over_256_n": 331,
+            "over_256_accuracy": 0.9577039274924471
+          },
+          "shift_electronics_2021": {
+            "accuracy": 0.7626,
+            "macro_f1": 0.7625988509784387,
+            "roc_auc": 0.832366,
+            "up_to_256_n": 4597,
+            "up_to_256_accuracy": 0.7454861866434631,
+            "over_256_n": 403,
+            "over_256_accuracy": 0.9578163771712159
+          },
+          "shift_books_2015_2018": {
+            "accuracy": 0.6354,
+            "macro_f1": 0.5912657046007518,
+            "roc_auc": 0.834666,
+            "up_to_256_n": 4300,
+            "up_to_256_accuracy": 0.5988372093023255,
+            "over_256_n": 700,
+            "over_256_accuracy": 0.86
+          },
+          "shift_home_kitchen_2015_2018": {
+            "accuracy": 0.7454,
+            "macro_f1": 0.7425178373650428,
+            "roc_auc": 0.8508161599999999,
+            "up_to_256_n": 4755,
+            "up_to_256_accuracy": 0.7352260778128286,
+            "over_256_n": 245,
+            "over_256_accuracy": 0.9428571428571428
+          },
+          "shift_beauty_2015_2018": {
+            "accuracy": 0.6934,
+            "macro_f1": 0.6790570734502068,
+            "roc_auc": 0.8426309599999999,
+            "up_to_256_n": 4789,
+            "up_to_256_accuracy": 0.6815619127166423,
+            "over_256_n": 211,
+            "over_256_accuracy": 0.9620853080568721
+          }
+        }
+      }
+    ]
+  }
+}

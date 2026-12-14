@@ -9,10 +9,54 @@
 Word-Count Baseline & 0.7647 / 0.7647 / 0.8435 & 0.7404 / 0.7403 / 0.8129 & 0.7638 / 0.7636 / 0.8244 & 0.7492 / 0.7485 / 0.8232 & 0.7438 / 0.7429 / 0.8207 \\
 TF-IDF + Metadata & 0.7947 / 0.7947 / 0.8681 & 0.7472 / 0.7470 / 0.8257 & 0.7718 / 0.7718 / 0.8405 & 0.7592 / 0.7578 / 0.8406 & 0.7460 / 0.7443 / 0.8327 \\
 M2 RoBERTa (Text-only) & 0.7997 / 0.7996 / 0.8737 & 0.7568 / 0.7568 / 0.8305 & 0.7556 / 0.7541 / 0.8343 & 0.7620 / 0.7616 / 0.8386 & 0.7356 / 0.7332 / 0.8202 \\
-M3 +Meta RoBERTa & 0.7990 / 0.7990 / 0.8717 & 0.7538 / 0.7538 / 0.8294 & 0.7724 / 0.7721 / 0.8433 & 0.7664 / 0.7659 / 0.8413 & 0.7464 / 0.7458 / 0.8272 \\
-M3 +Meta+DANN (Ext 1) & 0.7973 / 0.7973 / 0.8732 & 0.7560 / 0.7560 / 0.8303 & 0.7732 / 0.7732 / 0.8421 & 0.7644 / 0.7636 / 0.8431 & 0.7458 / 0.7434 / 0.8302 \\
+M3 Text-only RoBERTa & 0.8021$\pm$0.0014 / 0.8021 / 0.8733 & 0.7582$\pm$0.0010 / 0.7581 / 0.8310 & 0.7739$\pm$0.0029 / 0.7738 / 0.8388 & 0.7645$\pm$0.0004 / 0.7634 / 0.8420 & 0.7490$\pm$0.0027 / 0.7470 / 0.8288 \\
+M3 +Meta RoBERTa & 0.8062$\pm$0.0022 / 0.8062 / 0.8841 & 0.7621$\pm$0.0033 / 0.7620 / 0.8375 & 0.7760$\pm$0.0007 / 0.7759 / 0.8418 & 0.7795$\pm$0.0021 / 0.7786 / 0.8560 & 0.7535$\pm$0.0049 / 0.7512 / 0.8392 \\
+M3 +Meta+DANN (Ext 1) & 0.8068$\pm$0.0025 / 0.8067 / 0.8805 & 0.7637$\pm$0.0009 / 0.7636 / 0.8335 & 0.6489$\pm$0.0198 / 0.6128 / 0.8274 & 0.7595$\pm$0.0123 / 0.7581 / 0.8478 & 0.7161$\pm$0.0225 / 0.7079 / 0.8369 \\
 \bottomrule
 \end{tabular}}
-\caption{Main evaluation results (Accuracy / Macro-F1 / ROC-AUC) across all five test splits (commit \texttt{23dceb7}).}
+\caption{Main evaluation results (Accuracy / Macro-F1 / ROC-AUC) across all five test splits (commit \texttt{9593cd4}). Multi-seed runs report mean $\pm$ SD over seeds 42--44.}
 \label{tab:m3_main_results}
+\end{table*}
+
+% ================= LATEX TABLE 2: PAIRED BOOTSTRAP 95% CI =================
+\begin{table*}[t]
+\centering\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Comparison ($\Delta$ Acc [95\% CI])} & \textbf{Elec 15--18} & \textbf{Elec 2021} & \textbf{Books} & \textbf{Home \& Kit.} & \textbf{Beauty} \\
+\midrule
++Meta vs.\ M3 Text-only & +0.0063 [+0.0013, +0.0117]* & +0.0062 [+0.0010, +0.0116]* & +0.0032 [-0.0010, +0.0072] & +0.0142 [+0.0088, +0.0194]* & +0.0066 [+0.0016, +0.0114]* \\
++Meta vs.\ M2 RoBERTa & +0.0090 [+0.0013, +0.0173]* & +0.0080 [+0.0012, +0.0148]* & +0.0230 [+0.0154, +0.0306]* & +0.0184 [+0.0116, +0.0254]* & +0.0204 [+0.0136, +0.0272]* \\
++Meta+DANN vs.\ +Meta & -0.0047 [-0.0107, +0.0010] & +0.0002 [-0.0052, +0.0056] & -0.1266 [-0.1412, -0.1124]* & -0.0152 [-0.0252, -0.0052]* & -0.0336 [-0.0476, -0.0202]* \\
++Meta vs.\ TF-IDF + Meta & +0.0140 [+0.0043, +0.0237]* & +0.0176 [+0.0090, +0.0262]* & +0.0068 [-0.0012, +0.0150] & +0.0212 [+0.0122, +0.0302]* & +0.0100 [+0.0014, +0.0186]* \\
++Meta+DANN vs.\ TF-IDF + Meta & +0.0093 [-0.0007, +0.0190] & +0.0178 [+0.0092, +0.0264]* & -0.1198 [-0.1346, -0.1052]* & +0.0060 [-0.0054, +0.0174] & -0.0236 [-0.0376, -0.0102]* \\
+\bottomrule
+\end{tabular}}
+\caption{Paired bootstrap accuracy differences and 95\% confidence intervals ($10{,}000$ resamples, commit \texttt{9593cd4}). Asterisks (*) denote statistical significance ($0 \notin \text{95\% CI}$).}
+\label{tab:m3_bootstrap}
+\end{table*}
+
+% ================= LATEX TABLE 3: SLICE ANALYSIS =================
+\begin{table*}[t]
+\centering\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccccc}
+\toprule
+\textbf{Evaluation Slice} & \textbf{$N$} & \textbf{Word-Cnt} & \textbf{TF-IDF+Meta} & \textbf{M2 RoBERTa} & \textbf{M3 Text} & \textbf{M3 +Meta} & \textbf{+Meta+DANN} \\
+\midrule
+Length: $\le 64$ subwords & 13,204 & 0.7228 & 0.7424 & 0.7367 & 0.7490 & \textbf{0.7576} & 0.6898 \\
+Length: $65$--$256$ subwords & 7,894 & 0.7591 & 0.7548 & 0.7573 & 0.7627 & 0.7700 & \textbf{0.7706} \\
+Length: $> 256$ subwords (Truncated) & 1,902 & 0.9169 & 0.9169 & 0.9169 & 0.9169 & 0.9169 & 0.9169 \\
+\midrule
+Rating: $1$--$2$ Stars & 4,355 & 0.6868 & 0.7398 & 0.7417 & 0.7454 & 0.7525 & \textbf{0.7545} \\
+Rating: $3$ Stars & 1,716 & 0.7500 & 0.7442 & 0.7675 & 0.7727 & \textbf{0.7803} & 0.7587 \\
+Rating: $4$--$5$ Stars & 16,929 & 0.7680 & 0.7683 & 0.7621 & 0.7728 & 0.7803 & \textbf{0.7709} \\
+\midrule
+Verified Purchase: True & 20,432 & 0.7594 & 0.7675 & 0.7656 & 0.7747 & \textbf{0.7825} & 0.7488 \\
+Verified Purchase: False & 2,568 & 0.6865 & 0.7099 & 0.7037 & 0.7111 & 0.7153 & \textbf{0.7169} \\
+\bottomrule
+\end{tabular}}
+\caption{Slice-level accuracy aggregated across all five test splits ($N = 23{,}000$, commit \texttt{9593cd4}).}
+\label{tab:m3_slices}
 \end{table*}
