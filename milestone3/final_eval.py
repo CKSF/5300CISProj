@@ -3,7 +3,9 @@
 Run from the project root (after milestone2/simple-baseline.py and milestone3/final_fusion.py):
     python milestone3/final_eval.py                 # 10,000 resamples, about one minute
 
-Writes milestone3/final_outputs/FINAL_RESULTS.md, results.json and tables.tex.
+Writes milestone3/final_outputs/FINAL_RESULTS.md, results.json and tables.tex. Every input and output
+directory can be overridden (--data-dir, --m2-dir, --ext1-dir, --ext2-dir, --out-dir), e.g. to score the
+submitted output/ folder.
 
 Metrics are computed per seed and reported as mean ± sample SD over seeds (single-run systems
 have no SD). Paired comparisons use the seed-averaged correctness of each review: for every
@@ -25,6 +27,7 @@ M2 = ROOT / "milestone2" / "predictions"
 EXT1 = ROOT / "milestone3" / "CIS5300_M3_Extension1_Expanded" / "predictions"
 EXT2 = ROOT / "milestone3" / "final_predictions"
 OUT = ROOT / "milestone3" / "final_outputs"
+OUT_DIR = [OUT]  # set from --out-dir
 SEEDS = (42, 43, 44)
 SPLITS = {
     "electronics_2015_2018": "Elec 15–18",
@@ -36,23 +39,23 @@ SPLITS = {
 
 # key: (label, group, directory, file prefix, multi-seed?)
 SYSTEMS = {
-    "majority":       ("Majority class (all 0)", "Simple baselines", M2, "all_zero", False),
-    "word_count":     ("Word count ≥ 43", "Simple baselines", M2, "word_count", False),
-    "tfidf_meta":     ("TF-IDF + base metadata LR (M2)", "Simple baselines", M2, "tf-idf", False),
-    "m2_roberta":     ("RoBERTa text only (M2)", "Published baseline", M2, "roberta", False),
-    "text":           ("RoBERTa text only", "Extension 1", EXT1, "roberta_text", True),
-    "meta":           ("+ metadata (early fusion)", "Extension 1", EXT1, "roberta_metadata", True),
-    "dann":           ("+ metadata + DANN", "Extension 1", EXT1, "roberta_metadata_dann", True),
-    "text_512":       ("Text only, 512 tokens", "Extension 1 length ablations", EXT1, "roberta_text_512", True),
-    "text_ht":        ("Text only, head + tail", "Extension 1 length ablations", EXT1, "roberta_text_head_tail", True),
-    "meta_512":       ("+ metadata, 512 tokens", "Extension 1 length ablations", EXT1, "roberta_metadata_512", True),
-    "meta_ht":        ("+ metadata, head + tail", "Extension 1 length ablations", EXT1, "roberta_metadata_head_tail", True),
-    "meta_nolen":     ("+ metadata, length masked", "Extension 1 length ablations", EXT1, "roberta_metadata_no_length", True),
-    "meta_lr_clean":  ("Metadata-only LR, review-level (4)", "Extension 2", EXT2, "meta_lr_clean", False),
-    "meta_lr":        ("Metadata-only LR, exposure (8)", "Extension 2", EXT2, "meta_lr", False),
-    "tfidf_exposure": ("TF-IDF + exposure LR", "Extension 2", EXT2, "tfidf_exposure", False),
-    "late_clean":     ("Late fusion, review-level (4)", "Extension 2", EXT2, "late_text_clean", True),
-    "late":           ("Late fusion, exposure (8)", "Extension 2", EXT2, "late_text", True),
+    "majority":       ("Majority class (all 0)", "Simple baselines", "m2", "all_zero", False),
+    "word_count":     ("Word count ≥ 43", "Simple baselines", "m2", "word_count", False),
+    "tfidf_meta":     ("TF-IDF + base metadata LR (M2)", "Simple baselines", "m2", "tf-idf", False),
+    "m2_roberta":     ("RoBERTa text only (M2)", "Published baseline", "m2", "roberta", False),
+    "text":           ("RoBERTa text only", "Extension 1", "ext1", "roberta_text", True),
+    "meta":           ("+ metadata (early fusion)", "Extension 1", "ext1", "roberta_metadata", True),
+    "dann":           ("+ metadata + DANN", "Extension 1", "ext1", "roberta_metadata_dann", True),
+    "text_512":       ("Text only, 512 tokens", "Extension 1 length ablations", "ext1", "roberta_text_512", True),
+    "text_ht":        ("Text only, head + tail", "Extension 1 length ablations", "ext1", "roberta_text_head_tail", True),
+    "meta_512":       ("+ metadata, 512 tokens", "Extension 1 length ablations", "ext1", "roberta_metadata_512", True),
+    "meta_ht":        ("+ metadata, head + tail", "Extension 1 length ablations", "ext1", "roberta_metadata_head_tail", True),
+    "meta_nolen":     ("+ metadata, length masked", "Extension 1 length ablations", "ext1", "roberta_metadata_no_length", True),
+    "meta_lr_clean":  ("Metadata-only LR, review-level (4)", "Extension 2", "ext2", "meta_lr_clean", False),
+    "meta_lr":        ("Metadata-only LR, exposure (8)", "Extension 2", "ext2", "meta_lr", False),
+    "tfidf_exposure": ("TF-IDF + exposure LR", "Extension 2", "ext2", "tfidf_exposure", False),
+    "late_clean":     ("Late fusion, review-level (4)", "Extension 2", "ext2", "late_text_clean", True),
+    "late":           ("Late fusion, exposure (8)", "Extension 2", "ext2", "late_text", True),
 }
 
 COMPARISONS = [  # (A, B): A − B
@@ -78,8 +81,9 @@ def load_run(path, ids):
     return np.array([int(row["prediction"]) for row in rows]), np.array([float(row["score"]) for row in rows])
 
 
-def runs_for(key, split, ids):
-    _, _, directory, prefix, multi = SYSTEMS[key]
+def runs_for(key, split, ids, dirs):
+    _, _, dir_key, prefix, multi = SYSTEMS[key]
+    directory = dirs[dir_key]
     names = [f"{prefix}.seed{seed}.{split}.jsonl" for seed in SEEDS] if multi else [f"{prefix}.{split}.jsonl"]
     paths = [directory / name for name in names]
     missing = [str(path) for path in paths if not path.is_file()]
@@ -116,19 +120,26 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--resamples", type=int, default=10000)
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--data-dir", type=Path, default=DATA, help="gold files: <split>/test.jsonl")
+    parser.add_argument("--m2-dir", type=Path, default=M2)
+    parser.add_argument("--ext1-dir", type=Path, default=EXT1)
+    parser.add_argument("--ext2-dir", type=Path, default=EXT2)
+    parser.add_argument("--out-dir", type=Path, default=OUT)
     args = parser.parse_args()
+    OUT_DIR[0] = args.out_dir
+    dirs = {"m2": args.m2_dir, "ext1": args.ext1_dir, "ext2": args.ext2_dir}
     rng = np.random.default_rng(args.seed)
-    OUT.mkdir(parents=True, exist_ok=True)
+    OUT_DIR[0].mkdir(parents=True, exist_ok=True)
 
     results = {"systems": {}, "comparisons": {}, "settings": {"resamples": args.resamples, "seeds": SEEDS}}
     for split in SPLITS:
-        gold_rows = read_jsonl(DATA / split / "test.jsonl")
+        gold_rows = read_jsonl(args.data_dir / split / "test.jsonl")
         ids = [row["id"] for row in gold_rows]
         gold = np.array([int(row["label"]) for row in gold_rows])
         index = rng.integers(0, len(gold), size=(args.resamples, len(gold)))
         correct = {}
         for key in SYSTEMS:
-            runs = runs_for(key, split, ids)
+            runs = runs_for(key, split, ids, dirs)
             per_run = [metrics(gold, prediction, score) for prediction, score in runs]
             results["systems"].setdefault(key, {})[split] = {
                 name: summarize([run[name] for run in per_run]) for name in per_run[0]}
@@ -136,10 +147,10 @@ def main():
         for a, b in COMPARISONS:
             results["comparisons"].setdefault(f"{a} - {b}", {})[split] = bootstrap(correct[a], correct[b], index)
 
-    (OUT / "results.json").write_text(json.dumps(results, indent=1) + "\n", encoding="utf-8")
+    (OUT_DIR[0] / "results.json").write_text(json.dumps(results, indent=1) + "\n", encoding="utf-8")
     write_markdown(results, args)
     write_latex(results)
-    print((OUT / "FINAL_RESULTS.md").read_text(encoding="utf-8"))
+    print((OUT_DIR[0] / "FINAL_RESULTS.md").read_text(encoding="utf-8"))
 
 
 def write_markdown(results, args):
@@ -168,7 +179,7 @@ def write_markdown(results, args):
             c = by_split[split]
             cells.append(f"{100 * c['diff']:+.2f}{'*' if c['significant'] else ''} [{100 * c['low']:+.2f}, {100 * c['high']:+.2f}]")
         lines.append(f"| {SYSTEMS[a][0]} − {SYSTEMS[b][0]} | " + " | ".join(cells) + " |")
-    (OUT / "FINAL_RESULTS.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (OUT_DIR[0] / "FINAL_RESULTS.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def write_latex(results):
@@ -186,7 +197,7 @@ def write_latex(results):
         a, b = name.split(" - ")
         cells = [f"{100 * c['diff']:+.2f}{'$^*$' if c['significant'] else ''}" for c in (by_split[s] for s in SPLITS)]
         lines.append(f"{SYSTEMS[a][0]} $-$ {SYSTEMS[b][0]} & " + " & ".join(cells) + " \\\\")
-    (OUT / "tables.tex").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (OUT_DIR[0] / "tables.tex").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

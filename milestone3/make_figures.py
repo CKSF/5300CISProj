@@ -79,7 +79,36 @@ def search():
     save(fig, "search")
 
 
+def slide_charts():
+    results = json.loads(RESULTS.read_text())["systems"]
+    fig, ax = plt.subplots(figsize=(4.6, 3.6))
+    keys = [("text", "Text only", "#5b7a99"), ("meta", "+ metadata", "#3c8d93"), ("dann", "+ DANN", "#c0392b")]
+    vals = [100 * results[k]["shift_books_2015_2018"]["positive_rate"]["mean"] for k, _, _ in keys]
+    bars = ax.bar([l for _, l, _ in keys], vals, color=[c for _, _, c in keys], width=0.6)
+    ax.bar_label(bars, fmt="%.1f%%", fontsize=10)
+    ax.axhline(50, color="#555555", lw=0.8, ls="--")
+    ax.text(2.36, 50, "truth\n50%", ha="left", va="center", fontsize=8, color="#555555")
+    ax.set_xlim(-0.5, 2.85)
+    ax.set_ylim(0, 95)
+    ax.set_ylabel("Books reviews predicted helpful (%)")
+    save(fig, "slide_dann_positive_rate")
+
+    cats = json.loads((ROOT / "milestone3" / "final_outputs" / "error_categories.json").read_text())["categories"]
+    order = [("D", "Detailed review, 0 votes"), ("G", "Generic short review, \u22653 votes"),
+             ("M", "Medium length, just below 0.5"), ("S", "Short but specific (missed)"),
+             ("P", "Short positive, little info"), ("N", "Short low-star complaint")]
+    fig, ax = plt.subplots(figsize=(5.2, 3.6))
+    counts = [cats[k]["n"] for k, _ in order]
+    colors = ["#c0392b", "#c0392b"] + ["#5b7a99"] * 4
+    bars = ax.barh([label for _, label in order][::-1], counts[::-1], color=colors[::-1])
+    ax.bar_label(bars, fontsize=10, padding=2)
+    ax.set_xlabel("Errors (of 100 sampled)")
+    ax.set_xlim(0, 36)
+    save(fig, "slide_error_categories")
+
+
 if __name__ == "__main__":
     main_results()
     search()
+    slide_charts()
     print("wrote", sorted(p.name for p in OUT.iterdir()))
