@@ -1,0 +1,275 @@
+\documentclass[11pt]{article}
+\usepackage[final]{acl}
+\usepackage{times}
+\usepackage{latexsym}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{microtype}
+\usepackage{inconsolata}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{xcolor}
+\usepackage{tabularx}
+
+\newcommand{\sig}{$^{*}$}
+\newcommand{\pmsd}[1]{\textsubscript{$\pm$#1}}
+
+\title{What Transfers When Helpfulness Prediction Shifts?\\Fusing Fine-Tuned RoBERTa with Review and Exposure Metadata}
+
+\author{Tianning Feng \quad Yang Hu \quad Zhaowen Gu \quad Qingyang Feng \\
+  University of Pennsylvania \\
+  CIS 5300 Term Project \quad Mentor: Yihao Li}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We predict whether an Amazon review collects at least three helpful votes, training on Electronics reviews from 2015--2018 and testing on the same years, on Electronics 2021, and on Books, Home \& Kitchen and Beauty. A fine-tuned RoBERTa reaches 80.2\% in distribution but loses 3.2--5.6 points under shift. Concatenating metadata to RoBERTa's representation helps only slightly (+0.4 to +1.4 points), and domain-adversarial training collapses on Books (64.9\%). A logistic regression that fuses RoBERTa's logit with review and product-exposure features improves on text-only RoBERTa by 1.1--3.3 points on every test set (three seeds, all significant). Error analysis shows that on new categories the text adds little beyond the metadata: what transfers is how visible a review is, not what RoBERTa learned about Electronics text.
+\end{abstract}
+
+\section{Introduction}
+
+Online shops show the reviews that other customers voted ``helpful'' first, so predicting helpfulness before votes arrive decides which reviews a new customer reads. A model trained on one product category and one period is then used on later reviews and on new categories. We ask how much a fine-tuned text classifier loses under these two kinds of shift, and where the loss comes from.
+
+The task is a text classification problem, but its label is social. A review earns votes only if shoppers see it, and what they see depends on the product's popularity, on how long the review has been online \citep{liu2007}, and on whether it agrees with the other reviews \citep{danescu2009}. A shift in time or category can therefore change the label distribution even when the language does not change. This makes the task a useful test of what a pretrained language model actually transfers.
+
+Figure~\ref{fig:example} shows two reviews of Electronics products from our test set. Both are positive five-star reviews. The first gives specific, reusable information and received five votes. The second is two words long and, on a product with 35,516 ratings, received none.
+
+\begin{figure}[t]
+\centering
+\small
+\fbox{\begin{minipage}{0.94\columnwidth}
+\textbf{Title:} Perfect for adding a microphone or light to your rig.\\
+\textbf{Text:} I ordered this so I could add an external microphone to my Smooth 4 and it worked perfectly. Nice design and build quality. You can also use this to mount a small light on your gimbal.\\
+\textbf{Metadata:} 5\,$\star$, verified, has images, product has 207 ratings (mean 4.5)\\
+\textbf{Votes:} 5 \quad $\Rightarrow$ \quad \textbf{label $y=1$} (late fusion score 0.90)
+\end{minipage}}
+
+\vspace{4pt}
+\fbox{\begin{minipage}{0.94\columnwidth}
+\textbf{Title:} Great purchase! \quad \textbf{Text:} Works great!\\
+\textbf{Metadata:} 5\,$\star$, not verified, no images, product has 35,516 ratings (mean 4.4)\\
+\textbf{Votes:} 0 \quad $\Rightarrow$ \quad \textbf{label $y=0$} (late fusion score 0.03)
+\end{minipage}}
+\caption{The task. Given a review's title, text and metadata, predict whether it received at least three helpful votes ($y=1$) or none ($y=0$). Both examples are from the Electronics 2015--2018 test set.}
+\label{fig:example}
+\end{figure}
+
+\paragraph{Formal definition.} A review is $r=(x,m)$, where $x$ is the title and body and $m$ is a vector of metadata. Let $v(r)$ be its number of helpful votes. We keep reviews with $v(r)\ge 3$ or $v(r)=0$ and set $y=\mathbb{1}[v(r)\ge 3]$. A classifier $f(x,m)\in[0,1]$ is trained on a source distribution $\mathcal{D}_S$ (Electronics, 2015--2018) and predicts $\hat y=\mathbb{1}[f(x,m)\ge 0.5]$. We measure accuracy on held-out samples from $\mathcal{D}_S$ and from four shifted distributions $\mathcal{D}_T$: Electronics 2021 (time shift) and Books, Home \& Kitchen and Beauty \& Personal Care 2015--2018 (category shift). Products never appear in more than one split, and every test set is 50\% positive.
+
+\paragraph{Why this task.} Helpfulness is a case where a strong pretrained encoder might generalize poorly for a reason unrelated to language: the label depends on exposure. Comparing a text model with models that see exposure features tells us whether the drop under shift is a text problem or a label problem, which matters for anyone who deploys such a ranker in a new category.
+
+\section{Literature Review}
+
+\citet{kim2006} predict the fraction of Amazon voters who found a review helpful. On MP3-player and digital-camera reviews with at least five votes, an SVM regressor over structural, lexical, syntactic, semantic and metadata features works best with review length, unigrams and star rating (Spearman correlation 0.656 and 0.595). Our TF-IDF baseline uses their features. Our label differs because the 2023 Amazon release has no total-vote count, so we predict whether a review reaches three votes.
+
+\citet{liu2007} show that votes carry biases unrelated to quality, including an \emph{early-bird} bias: reviews posted early collect more votes. \citet{danescu2009} find that a review's helpfulness ratio depends on how its star rating deviates from the product's average rating, not only on its text. These two papers motivate the exposure features of our second extension.
+
+\citet{chen2018} study cross-domain helpfulness prediction with Electronics as the source and four other categories as targets. A CNN trained on Electronics alone is clearly worse than one trained on the target category (correlation 0.365 vs.\ 0.464 on Home). Their model with shared and domain-specific encoders and an adversarial domain discriminator recovers part of the gap, but the gains shrink when the target has enough data. We use their source-only vs.\ target result as evidence that category shift hurts, and their adversarial component motivates our DANN arm \citep{ganin2016}.
+
+\citet{luu2022} measure temporal degradation on eight tasks by training on equal-sized samples from different periods and testing on a fixed period. Yelp review rating prediction has the smallest degradation score of all tasks (0.26), and its degradation correlates only weakly with time distance. This suggests that review language changes slowly, so a large drop on our 2021 test set needs another explanation.
+
+\citet{boluki2023} compare several fine-tuned pretrained transformers, including RoBERTa \citep{liu2019roberta}, for helpfulness prediction on Amazon reviews within single categories. We reproduce this setup as our published baseline.
+
+\section{Experimental Design}
+
+\subsection{Data}
+
+We use Amazon Reviews 2023 \citep{hou2024}, which records each review's title, text, star rating, timestamp, product, verified-purchase flag, attached images and number of helpful votes, plus product metadata (number of ratings and average rating). We sample $y=1$ and $y=0$ equally within every category and year, so chance accuracy is 50\%. Table~\ref{tab:data} gives the split sizes. The source split is by product, shifted test sets contain only unseen products, and identical title--text pairs were removed across all splits.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lrrr}
+\toprule
+Set (years) & Split & Reviews & Mean words \\
+\midrule
+\multirow{3}{*}{Electronics (2015--18)} & train & 24,000 & 83.7 \\
+ & dev & 3,000 & 82.7 \\
+ & test & 3,000 & 83.0 \\
+Electronics (2021) & test & 5,000 & 69.7 \\
+Books (2015--18) & test & 5,000 & 96.4 \\
+Home \& Kitchen (2015--18) & test & 5,000 & 55.8 \\
+Beauty \& Pers.\ Care (2015--18) & test & 5,000 & 54.2 \\
+\midrule
+DANN unlabeled pool & -- & 20,000 & -- \\
+\bottomrule
+\end{tabular}
+\caption{Data splits. Every split is exactly 50\% positive. The DANN arm also sees 5,000 unlabeled texts from each shifted domain, drawn from products outside the test sets.}
+\label{tab:data}
+\end{table}
+
+The label is skewed in ways a model can exploit. In source training data, 11\% of reviews exceed 256 RoBERTa tokens and 95\% of those are positive. Star rating is not monotone in the label: 73\% of one-star reviews are positive but only 42\% of five-star reviews.
+
+\subsection{Evaluation metric}
+
+Accuracy is our primary metric because all test sets are balanced:
+\begin{equation}
+\mathrm{Acc}=\frac{1}{N}\sum_{i=1}^{N}\mathbb{1}[\hat y_i=y_i].
+\end{equation}
+We also report macro-F1 and ROC-AUC, $\Pr(s^+>s^-)+\tfrac12\Pr(s^+=s^-)$, which shows whether a model still ranks reviews well when its threshold is off. \citet{kim2006} and \citet{chen2018} evaluate helpfulness by correlation with a vote ratio; binary accuracy and F1 are standard once helpfulness is cast as classification \citep{boluki2023}.
+
+Models with three seeds are reported as mean $\pm$ sample standard deviation. To test a difference between systems $A$ and $B$ we use a paired bootstrap over test reviews \citep{koehn2004} with 10,000 resamples. Let $c_i^A$ be the fraction of $A$'s seeds that classify review $i$ correctly. For each resample $b$ of review indices we compute $\Delta_b=\frac1N\sum_{i\in b}(c_i^A-c_i^B)$ and call the difference significant (\sig) when the 95\% percentile interval of $\Delta_b$ excludes 0.
+
+\subsection{Simple baselines}
+
+The \textbf{majority class} baseline predicts $y=0$ and scores 50.0\% accuracy on every test set. A \textbf{word-count} threshold ($\hat y=1$ if the title and body have at least 43 words, the threshold chosen on source dev) already reaches 76.5\% in distribution (Table~\ref{tab:main}), which shows how much of the label length explains. A third baseline, logistic regression on unigram and bigram TF-IDF plus star rating, verified purchase and log length, reaches 79.5\%.
+
+\section{Experimental Results}
+
+\subsection{Published baseline: fine-tuned RoBERTa}
+
+Following \citet{boluki2023}, we fine-tune RoBERTa-base \citep{liu2019roberta} on title \texttt{</s>} body, truncated to 256 tokens, with a classification head on the first token (AdamW, learning rate $2\times10^{-5}$, 10\% warmup, checkpoint chosen by source dev accuracy). Our Milestone~2 run (batch 32, 3 epochs, one seed) reached 79.97\% on the source test set and 75.68\% on Electronics 2021. After the hyperparameter search below, the text-only model reaches $80.17\pm0.19$\% in distribution and loses 4.4 points on Electronics 2021 and 3.2--5.6 points on the category shifts (Table~\ref{tab:main}).
+
+\citet{boluki2023} report results on a different label (a vote ratio, within a single category), so our numbers are not directly comparable to theirs. What we can check is whether a fine-tuned transformer beats a feature-based model on our label: it does in distribution and on Electronics 2021, but not on Books or Beauty, where TF-IDF + metadata is better than the M2 RoBERTa.
+
+\subsection{Hyperparameter search}
+
+We searched learning rate $\{1,2,3\}\times10^{-5}$, epochs $\{2,3,4\}$ and batch size $\{16,32\}$ for the text-only model (seed 42, evaluation every half epoch, selection by source dev accuracy). All 18 settings fall between 79.9\% and 80.7\% dev accuracy (Figure~\ref{fig:search}), a range close to the standard error of a 3,000-review dev set (0.7 points). We use the best setting ($2\times10^{-5}$, 2 epochs, batch 16) for all Extension~1 runs and three seeds (42, 43, 44). The flat landscape means that the gaps below are not an artifact of an under-tuned text baseline.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/search.pdf}
+\caption{Source dev accuracy across the optimizer grid (left) and the DANN reversal strength $\lambda$ (right), seed 42. All optimizer settings lie within one point. The $\lambda$ that is best on source dev (0.3) is the one we ran with three seeds; it is the arm that collapses on Books.}
+\label{fig:search}
+\end{figure}
+
+\begin{table*}[t]
+\centering
+\small
+\begin{tabular}{llccccc}
+\toprule
+ & System & Elec 15--18 & Elec 2021 & Books & Home \& K. & Beauty \\
+\midrule
+\multirow{3}{*}{Simple} & Majority class & 50.00 & 50.00 & 50.00 & 50.00 & 50.00 \\
+ & Word count $\geq$ 43 & 76.47 & 74.04 & 76.38 & 74.92 & 74.38 \\
+ & TF-IDF + base metadata LR & 79.47 & 74.72 & 77.18 & 75.92 & 74.60 \\
+\midrule
+\multirow{2}{*}{Baseline} & RoBERTa text only (M2, 1 seed) & 79.97 & 75.68 & 75.56 & 76.20 & 73.56 \\
+ & RoBERTa text only (tuned) & 80.17\pmsd{0.2} & 75.79\pmsd{0.3} & 76.97\pmsd{0.3} & 76.56\pmsd{0.4} & 74.60\pmsd{0.5} \\
+\midrule
+\multirow{2}{*}{Extension 1} & + metadata (early fusion) & 80.62\pmsd{0.2} & 76.21\pmsd{0.3} & 77.60\pmsd{0.1} & 77.95\pmsd{0.2} & 75.35\pmsd{0.5} \\
+ & + metadata + DANN & 80.68\pmsd{0.3} & 76.37\pmsd{0.1} & 64.89\pmsd{2.0} & 75.95\pmsd{1.2} & 71.61\pmsd{2.3} \\
+\midrule
+\multirow{5}{*}{Extension 2} & Metadata-only LR, review-level (4) & 79.43 & 75.36 & 77.66 & 79.12 & 76.20 \\
+ & Metadata-only LR, exposure (8) & 80.87 & 77.86 & 77.88 & 79.26 & \textbf{77.14} \\
+ & TF-IDF + exposure LR & \textbf{82.20} & 78.28 & 77.64 & 79.14 & \textbf{77.22} \\
+ & Late fusion, review-level (4) & 81.33\pmsd{0.2} & 76.85\pmsd{0.4} & \textbf{78.20}\pmsd{0.2} & 79.47\pmsd{0.2} & 76.77\pmsd{0.2} \\
+ & \textbf{Late fusion, exposure (8)} & \textbf{82.17}\pmsd{0.6} & \textbf{78.39}\pmsd{0.1} & 78.06\pmsd{0.3} & \textbf{79.82}\pmsd{0.5} & 76.95\pmsd{0.2} \\
+\bottomrule
+\end{tabular}
+\caption{Test accuracy (\%). Subscripts are the standard deviation over three seeds; rows without one are deterministic or single runs. Bold marks the best result in each column and any result within 0.1 points of it. Elec 15--18 is the in-distribution test set; the other four are shifted. Source dev accuracy: text only 80.00, + metadata 80.90, + DANN 81.17.}
+\label{tab:main}
+\end{table*}
+
+\subsection{Extension 1: metadata and domain-adversarial training}
+
+\paragraph{What we tried.} Our M2 analysis found that TF-IDF + metadata beat RoBERTa on Books and Beauty, and that RoBERTa over-predicted positives on Books (57.8\%). Extension~1 gives RoBERTa the metadata and tries to make its representation domain-invariant. The metadata vector has 11 review-level features: one-hot star rating, verified purchase, log word count, digits per word, title length, a paragraph-break flag and an images flag. It is projected to 32 dimensions ($\tanh$) and concatenated with RoBERTa's 768-dimensional first-token state before a two-layer head. The DANN arm \citep{ganin2016} adds a gradient-reversal layer and a domain classifier on the text representation, trained on the source reviews and the 20,000 unlabeled texts from the four shifted domains (Table~\ref{tab:data}). Its loss is $\mathcal{L}_y + 0.5(\mathcal{L}_d^{S}+\mathcal{L}_d^{T})$, with the reversal coefficient ramped from 0 to $\lambda=0.3$ over the first epoch, the value best on source dev among $\{0.05, 0.1, 0.3, 1\}$.
+
+\paragraph{Did it work?} Partly. Metadata gives a small but consistent gain over the same text-only model: +0.46, +0.42, +0.63, +1.39 and +0.75 points, significant on all five test sets (Table~\ref{tab:diff}). DANN, however, has the best source dev accuracy of all RoBERTa arms (81.17\%) and is unchanged in distribution, but it falls to 64.9\% on Books and loses 2.0 and 3.7 points on Home \& Kitchen and Beauty. Its ROC-AUC on Books barely moves (0.842 to 0.827), while it labels 80.3\% of Books reviews positive. Adversarial training thus shifted the score threshold on the target domains rather than destroying the ranking. Temperature scaling fitted on source dev \citep{guo2017} cannot fix this, since it does not move the 0.5 decision boundary. Source dev accuracy, the only selection signal available, ranked the worst model first.
+
+\paragraph{Length ablations.} Because long reviews are almost always positive, we checked whether truncation or the length feature drives these results (Table~\ref{tab:diff}, bottom). Reading 512 tokens instead of 256 changes accuracy by at most 0.3 points and never significantly. Keeping the head and tail of long reviews helps the text-only model on Books and Beauty (+0.41, +0.30). Masking the length feature in the metadata model costs only 0.35 points on Home \& Kitchen and nothing elsewhere. Every RoBERTa arm predicts \emph{positive} for every review longer than 256 tokens, so those 1,890 test reviews are scored at their positive rate (92.0\%) by all models; the differences between systems come from shorter reviews.
+
+\subsection{Extension 2: late fusion with exposure metadata}
+
+\paragraph{What we tried.} Early fusion gives 11 standardized features a 32-dimensional slot next to 768 text dimensions, trained at the encoder's learning rate for two epochs. We suspected the head under-used them. Moreover, none of Extension~1's features describe how visible a review is. Extension~2 adds four \emph{exposure} features from the product metadata, following \citet{danescu2009}: log number of product ratings, the product's average rating, the review's deviation from that average, and its absolute value. Together with star rating, verified purchase, log length and images, this gives 8 features (4 without the product fields). We fuse them with the text model by stacking \citep{wolpert1992}: an L2-regularized logistic regression on source dev,
+\begin{equation}
+f(x,m)=\sigma\!\left(w_0 + w_1\,\ell_{\theta}(x) + v^\top m\right),
+\end{equation}
+where $\ell_\theta(x)$ is the logit of the text-only RoBERTa. The combiner has at most 9 weights; 5-fold cross-validation on source dev chooses its regularization. We fit one combiner per RoBERTa seed. As controls we fit the same features without text (metadata-only LR) and with TF-IDF instead of RoBERTa, both on source training data.
+
+\paragraph{Did it work?} Yes. Late fusion with exposure features improves on the same text-only RoBERTa by 2.00, 2.61, 1.09, 3.26 and 2.35 points, all significant, and on the M2 RoBERTa by 2.2--3.6 points. It also beats early fusion on four of five sets (Books: +0.46, not significant). The review-level variant, which uses no product statistics and therefore no information from after the review was posted, still improves on text-only RoBERTa by 1.06--2.91 points on every set. Across seeds, the combiner gives the RoBERTa logit a weight of about 0.60 and assigns the largest metadata weights to images (+0.69), $|\text{rating}-\text{average}|$ (+0.50), log rating count ($-0.49$) and length (+0.54) (seed 42). A review on a product with many ratings competes with more reviews and is less likely to reach three votes; a review that disagrees with the consensus is more likely to.
+
+\paragraph{How much does the text add?} The controls separate the text from the metadata. In Electronics, late fusion beats metadata-only LR (review-level features: +1.90 and +1.49 points on the 2015--18 and 2021 tests, both significant). On the three new categories the gain is +0.35 to +0.57 points and not significant, and with exposure features it is between $-0.19$ and +0.56 (n.s.). The exposure features themselves help only within Electronics (+0.83 and +1.55 over the review-level variant). TF-IDF + exposure LR is statistically tied with late fusion on four of five sets, so RoBERTa's advantage over bag-of-words disappears once the metadata is modeled well.
+
+\begin{table*}[t]
+\centering
+\small
+\begin{tabular}{lccccc}
+\toprule
+Difference ($A-B$, accuracy points) & Elec 15--18 & Elec 2021 & Books & Home \& K. & Beauty \\
+\midrule
++ metadata $-$ text only & +0.46\sig & +0.42\sig & +0.63\sig & +1.39\sig & +0.75\sig \\
++ metadata + DANN $-$ + metadata & +0.06 & +0.16 & $-$12.71\sig & $-$2.00\sig & $-$3.73\sig \\
+Late fusion (8) $-$ text only & +2.00\sig & +2.61\sig & +1.09\sig & +3.26\sig & +2.35\sig \\
+Late fusion (4) $-$ text only & +1.17\sig & +1.06\sig & +1.23\sig & +2.91\sig & +2.17\sig \\
+Late fusion (8) $-$ + metadata (early fusion) & +1.54\sig & +2.19\sig & +0.46 & +1.87\sig & +1.61\sig \\
+Late fusion (8) $-$ TF-IDF + base metadata (M2) & +2.70\sig & +3.67\sig & +0.88\sig & +3.90\sig & +2.35\sig \\
+Late fusion (4) $-$ metadata-only LR (4) & +1.90\sig & +1.49\sig & +0.54 & +0.35 & +0.57 \\
+Late fusion (8) $-$ metadata-only LR (8) & +1.30\sig & +0.53 & +0.18 & +0.56 & $-$0.19 \\
+Late fusion (8) $-$ late fusion (4) & +0.83\sig & +1.55\sig & $-$0.14 & +0.35 & +0.18 \\
+\midrule
+Text only, 512 tokens $-$ text only & $-$0.12 & $-$0.29 & $-$0.07 & $-$0.25 & $-$0.10 \\
+Text only, head + tail $-$ text only & +0.04 & +0.03 & +0.41\sig & $-$0.11 & +0.30\sig \\
++ metadata, length masked $-$ + metadata & +0.14 & $-$0.10 & +0.04 & $-$0.35\sig & $-$0.11 \\
+\bottomrule
+\end{tabular}
+\caption{Paired differences in accuracy, using the seed-averaged correctness of each review. \sig: the 95\% bootstrap interval (10,000 resamples) excludes 0. ``(8)'' uses the exposure features, ``(4)'' only review-level features. Full intervals are in \texttt{milestone3/final\_outputs/FINAL\_RESULTS.md}.}
+\label{tab:diff}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.82\textwidth]{figures/main_results.pdf}
+\caption{Test accuracy by test set (error bars: standard deviation over three seeds). Left of the dashed line: Electronics; right: new categories. Late fusion is best or tied for best everywhere, but on the new categories it barely differs from metadata-only LR.}
+\label{fig:main}
+\end{figure*}
+
+\subsection{Error analysis}
+
+We analyzed the best system, late fusion with exposure features (seed-averaged score). We drew 20 errors uniformly at random from each test set, read all 100, and assigned each to one category (Table~\ref{tab:errors}). Sampling at random, rather than taking the most confident errors, lets the shares estimate how common each type is.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabularx}{\columnwidth}{Xrrr}
+\toprule
+Error type & Share & Words & M2 too \\
+\midrule
+\multicolumn{4}{l}{\emph{False negatives ($y=1$, predicted 0): 62}} \\
+Generic short praise or complaint with $\geq$3 votes & 30 & 17 & 25 \\
+Short but specific (fact, caveat, warning) & 15 & 27 & 13 \\
+Medium-length, informative, just below 0.5 & 17 & 55 & 10 \\
+\midrule
+\multicolumn{4}{l}{\emph{False positives ($y=0$, predicted 1): 38}} \\
+Detailed, informative review with 0 votes & 24 & 92 & 23 \\
+Short positive review, little information & 9 & 40 & 8 \\
+Short low-star complaint & 5 & 25 & 4 \\
+\bottomrule
+\end{tabularx}
+\caption{Manual categories for 100 random errors of late fusion (20 per test set). Words: median review length. M2 too: errors the M2 RoBERTa also makes.}
+\label{tab:errors}
+\end{table}
+
+\paragraph{Most errors are label--content mismatches.} The two largest categories (54 of 100) are reviews whose content and votes disagree. Generic five-star reviews such as ``Five Stars --- Nice smell, texture, absorption etc. I am on my second set.'' received three or more votes, while detailed reviews received none, for example a 308-word review by a buyer who owns half a dozen Bluetooth speakers or a 92-word warning that a metal adapter damages the camera mount. No text model can fix these from the review alone; they are where exposure (when the review was posted, where it was shown) decides the label. The M2 RoBERTa makes 48 of these 54 errors too.
+
+\paragraph{Genuine model errors.} The remaining 46 are errors a better model could avoid. Fifteen short false negatives contain a concrete fact that helps buyers (``not oven safe'', ``the actual product has drawstrings instead of zippers'', ``make sure to order the correct size''); the length and exposure features push them below 0.5. Seventeen medium-length reviews sit just below the threshold. Ten of the 14 short false positives lie within 0.1 of the threshold. Errors are spread across test sets, but generic short reviews that still received votes are the largest category on Beauty (9 of 20) and Home \& Kitchen (7 of 20), whose reviews are short.
+
+\paragraph{What changed relative to the published baseline.} Across the five test sets, late fusion corrects 1,434 errors of the M2 RoBERTa and introduces 739 new ones. Typical corrections are short generic reviews on very popular products, e.g.\ a two-line ``Gripping! ... lots of twists and turns'' on a book with 50,953 ratings (0 votes; M2 0.72, late fusion 0.23), and positive reviews on small products (21 ratings, four votes; 0.48 to 0.68). Typical new errors are short reviews with a specific warning on popular products, e.g.\ ``Super awesome, but LOUD!'' on a product with 736 ratings (three votes; M2 0.79, late fusion 0.34): the popularity feature overrides a text signal that the M2 model had read correctly.
+
+\section{Conclusions}
+
+Fine-tuned RoBERTa is the strongest text model we tried in distribution, but it loses 3--6 points under time and category shift, and the most direct fixes do not help much: concatenating metadata adds under 1.5 points, and domain-adversarial training with unlabeled target text collapses on Books while looking best on source dev. Fusing RoBERTa's logit with review and exposure metadata in a small logistic regression gives the best results on every test set, 1.1--3.3 points above the same text-only model and significant everywhere, and a variant without any post-hoc product statistics keeps most of the gain.
+
+The controls change how we read this result. On new categories, the text adds nothing measurable over the metadata, and most remaining errors are reviews whose votes contradict their content. What transfers across categories is information about how visible a review is, not RoBERTa's knowledge of Electronics text. We did not reach a published state of the art; there is none for this label and these splits, and our results are not comparable to correlation-based results on vote ratios.
+
+\paragraph{Limitations.} Product rating counts and averages come from the 2023 snapshot, after the reviews were posted; the review-level variant avoids them. The late-fusion combiner is fit on the same dev set that selected the RoBERTa checkpoint, though it has at most nine weights. The wide \& deep variant (Appendix~\ref{app:extra}) was run with one seed. We did not run the planned time-window experiment (training on 2012--14 and 2019--20, testing on 2021), which would separate language change from vote exposure directly.
+
+\section*{Acknowledgements}
+We thank our mentor Yihao Li for guidance throughout the project.
+
+\bibliography{refs}
+
+\appendix
+\section{Additional results}
+\label{app:extra}
+
+During Milestone~3 we also trained two end-to-end variants with the 8 exposure features (one seed, learning rate $2\times10^{-5}$, batch 8, 3 epochs, a different setup from Table~\ref{tab:main}). Early fusion with exposure features reached 80.23 / 77.00 / 76.64 / 77.34 / 74.90\% on the five test sets. A wide \& deep variant \citep{cheng2016}, which adds a linear path from the metadata to the logit and trains the heads at learning rate $10^{-3}$, reached 81.43 / 78.00 / 76.76 / 78.66 / 76.00\%, above the M2 RoBERTa on every set (all significant) but below late fusion. Training the heads faster thus recovers most of the late-fusion gain end-to-end.
+
+\section{Reproduction}
+All numbers in this report are produced by the scripts in \texttt{code/}: \texttt{milestone2/simple-baseline.py} (simple baselines), \texttt{milestone3/train\_extension1.py} (all RoBERTa arms and the search), \texttt{milestone3/final\_fusion.py} (Extension~2), \texttt{milestone3/final\_eval.py} (Tables~\ref{tab:main}--\ref{tab:diff}), \texttt{milestone3/error\_sample.py} (the error sample) and \texttt{milestone3/make\_figures.py} (figures).
+
+\end{document}

@@ -1,0 +1,37 @@
+{
+ "electronics_2015_2018": {
+  "errors": 529,
+  "fixed_vs_m2": 148,
+  "broken_vs_m2": 76,
+  "false_negatives": 288,
+  "false_positives": 241
+ },
+ "shift_electronics_2021": {
+  "errors": 1085,
+  "fixed_vs_m2": 318,
+  "broken_vs_m2": 187,
+  "false_negatives": 586,
+  "false_positives": 499
+ },
+ "shift_books_2015_2018": {
+  "errors": 1092,
+  "fixed_vs_m2": 291,
+  "broken_vs_m2": 161,
+  "false_negatives": 497,
+  "false_positives": 595
+ },
+ "shift_home_kitchen_2015_2018": {
+  "errors": 1004,
+  "fixed_vs_m2": 360,
+  "broken_vs_m2": 174,
+  "false_negatives": 611,
+  "false_positives": 393
+ },
+ "shift_beauty_2015_2018": {
+  "errors": 1146,
+  "fixed_vs_m2": 317,
+  "broken_vs_m2": 141,
+  "false_negatives": 765,
+  "false_positives": 381
+ }
+}

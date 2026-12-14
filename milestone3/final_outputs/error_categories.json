@@ -1,0 +1,98 @@
+{
+ "categories": {
+  "G": {
+   "desc": "FN: short generic praise or complaint that still received >=3 votes",
+   "n": 30,
+   "median_words": 17,
+   "median_votes": 4,
+   "m2_also_wrong": 25,
+   "meta_also_wrong": 27,
+   "near_threshold": 2
+  },
+  "S": {
+   "desc": "FN: short review with a concrete fact, caveat or warning",
+   "n": 15,
+   "median_words": 27,
+   "median_votes": 4,
+   "m2_also_wrong": 13,
+   "meta_also_wrong": 15,
+   "near_threshold": 6
+  },
+  "M": {
+   "desc": "FN: medium-length informative review scored just below 0.5",
+   "n": 17,
+   "median_words": 55,
+   "median_votes": 5,
+   "m2_also_wrong": 10,
+   "meta_also_wrong": 13,
+   "near_threshold": 8
+  },
+  "D": {
+   "desc": "FP: detailed, informative review that received 0 votes",
+   "n": 24,
+   "median_words": 92,
+   "median_votes": 0,
+   "m2_also_wrong": 23,
+   "meta_also_wrong": 21,
+   "near_threshold": 1
+  },
+  "P": {
+   "desc": "FP: short positive review with little information",
+   "n": 9,
+   "median_words": 40,
+   "median_votes": 0,
+   "m2_also_wrong": 8,
+   "meta_also_wrong": 7,
+   "near_threshold": 5
+  },
+  "N": {
+   "desc": "FP: short low-star complaint",
+   "n": 5,
+   "median_words": 25,
+   "median_votes": 0,
+   "m2_also_wrong": 4,
+   "meta_also_wrong": 1,
+   "near_threshold": 5
+  }
+ },
+ "by_split": {
+  "electronics_2015_2018": {
+   "P": 2,
+   "S": 4,
+   "G": 5,
+   "N": 1,
+   "D": 7,
+   "M": 1
+  },
+  "shift_electronics_2021": {
+   "D": 6,
+   "G": 3,
+   "S": 4,
+   "P": 1,
+   "N": 2,
+   "M": 4
+  },
+  "shift_books_2015_2018": {
+   "M": 4,
+   "P": 3,
+   "G": 6,
+   "S": 1,
+   "D": 6
+  },
+  "shift_home_kitchen_2015_2018": {
+   "G": 7,
+   "M": 5,
+   "S": 5,
+   "D": 2,
+   "P": 1
+  },
+  "shift_beauty_2015_2018": {
+   "M": 3,
+   "G": 9,
+   "D": 3,
+   "N": 2,
+   "P": 2,
+   "S": 1
+  }
+ }
+}
